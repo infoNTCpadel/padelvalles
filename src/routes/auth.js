@@ -18,6 +18,12 @@ function netejaTelefon(v) {
   return /^[+0-9][0-9 .\-()]*$/.test(t) ? t : '';
 }
 
+// Usuari d'Instagram: sense @ inicial, en minúscules; buit si no n'hi ha.
+// S'usa per creuar els comentaris i «m'agrada» de l'Advent amb el compte web.
+function netejaInstagram(v) {
+  return String(v || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+}
+
 function sessio(user) {
   return { id: user.id, email: user.email, name: user.name, role: user.role, email_verified: !!user.email_verified };
 }
@@ -31,7 +37,7 @@ r.get('/registre', (req, res) => {
 });
 
 r.post('/registre', (req, res) => {
-  const { nom = '', email = '', contrasenya = '', nivell = '', telefon = '', next = '' } = req.body;
+  const { nom = '', email = '', contrasenya = '', nivell = '', telefon = '', instagram = '', next = '' } = req.body;
   const em = email.trim().toLowerCase();
   if (!nom.trim() || !em || contrasenya.length < 6) {
     return res.render('registre', { titol: "Registre't", error: 'Omple tots els camps (la contrasenya, mínim 6 caràcters).', NIVELLS, next });
@@ -44,8 +50,8 @@ r.post('/registre', (req, res) => {
   }
   const hash = bcrypt.hashSync(contrasenya, 10);
   const butlleti = req.body.butlleti === 'on' ? 1 : 0;
-  const info = db.prepare('INSERT INTO users (email, password_hash, name, level, phone, newsletter) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(em, hash, nom.trim(), nivellValid(nivell), netejaTelefon(telefon), butlleti);
+  const info = db.prepare('INSERT INTO users (email, password_hash, name, level, phone, instagram, newsletter) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(em, hash, nom.trim(), nivellValid(nivell), netejaTelefon(telefon), netejaInstagram(instagram), butlleti);
   // Calendari d'Advent: codi de referit propi i vincle amb qui l'ha convidat
   // (les participacions s'abonen quan verifiqui l'email, vegeu /verifica/:token)
   try {

@@ -16,6 +16,12 @@ function netejaTelefon(v) {
   return /^[+0-9][0-9 .\-()]*$/.test(t) ? t : '';
 }
 
+// Usuari d'Instagram: sense @ inicial, en minúscules; buit si no n'hi ha.
+// S'usa per creuar els comentaris i «m'agrada» de l'Advent amb el compte web.
+function netejaInstagram(v) {
+  return String(v || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+}
+
 // El meu compte (jugador)
 r.get('/elmeucompte', requireLogin, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.user.id);
@@ -80,9 +86,9 @@ r.get('/elmeucompte', requireLogin, (req, res) => {
 });
 
 r.post('/elmeucompte', requireLogin, (req, res) => {
-  const { nom = '', nivell = '', telefon = '' } = req.body;
-  db.prepare('UPDATE users SET name = ?, level = ?, phone = ? WHERE id = ?')
-    .run(nom.trim().slice(0, 80), nivellValid(nivell), netejaTelefon(telefon), req.session.user.id);
+  const { nom = '', nivell = '', telefon = '', instagram = '' } = req.body;
+  db.prepare('UPDATE users SET name = ?, level = ?, phone = ?, instagram = ? WHERE id = ?')
+    .run(nom.trim().slice(0, 80), nivellValid(nivell), netejaTelefon(telefon), netejaInstagram(instagram), req.session.user.id);
   req.session.user.name = nom.trim().slice(0, 80);
   res.redirect('/elmeucompte?guardat=1');
 });

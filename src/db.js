@@ -384,6 +384,7 @@ for (const [taula, columna, def] of [
   ['matches', 'pista', `TEXT DEFAULT ''`],
   ['users', 'referral_code', `TEXT DEFAULT ''`],
   ['users', 'referred_by_id', `INTEGER REFERENCES users(id)`],
+  ['users', 'instagram', `TEXT DEFAULT ''`],
 ]) {
   const cols = db.prepare(`PRAGMA table_info(${taula})`).all();
   if (!cols.some(c => c.name === columna)) db.exec(`ALTER TABLE ${taula} ADD COLUMN ${columna} ${def}`);

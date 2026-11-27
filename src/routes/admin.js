@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import db from '../db.js';
 import { requireRole } from '../middleware.js';
-import { sorteigDiari, sorteigFinal, abonaReferit } from '../lib/advent.js';
+import { sorteigDiari, sorteigFinal, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
 import { COMARQUES } from '../brand.js';
 import { dirPujades } from './club.js';
 import { sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, afegirALlistaBrevo } from '../mail.js';
@@ -23,6 +23,12 @@ const pujada = multer({
 function log(actorId, action, type, id, note = '') {
   db.prepare(`INSERT INTO moderation_log (actor_id, action, target_type, target_id, note)
               VALUES (?, ?, ?, ?, ?)`).run(actorId, action, type, id, note);
+}
+
+// Usuari d'Instagram: mateixa normalització que al registre i al perfil
+// (sense @ inicial, en minúscules); serveix per creuar-lo amb el compte web.
+function netejaInstagram(v) {
+  return String(v || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
 }
 
 // Quadre de comandament: cues de moderació
@@ -492,6 +498,36 @@ r.post('/advent/sorteig-desfer', (req, res) => {
   db.prepare('DELETE FROM advent_draws WHERE id = ?').run(id);
   log(req.session.user.id, 'advent_sorteig_desfet', 'advent_draw', id, `${dr.scope} dia=${dr.day || '-'} guanyador uid=${dr.winner_user_id}`);
   res.redirect('/admin/advent?fet=desfet');
+});
+
+// Calendari d'Advent: premia la interacció a Instagram amb +1 participació
+// per al gran sorteig final (ponderat per punts). L'admin enganxa els usuaris
+// d'Instagram (un per línia) i l'ID de la publicació; només es premia qui té
+// l'usuari d'Instagram desat al seu compte. Idempotent: advent_entries té
+// UNIQUE(user_id, source, ref_key), així que repetir el mateix premi per a
+// la mateixa publicació no duplica participacions (s'ignora en silenci).
+r.post('/advent/premi-instagram', (req, res) => {
+  const source = req.body.source === 'instagram_like' ? 'instagram_like' : 'instagram_comment';
+  const refKey = String(req.body.post_id || '').trim().slice(0, 120);
+  const handles = [...new Set(String(req.body.handles || '').split('\n').map(h => netejaInstagram(h)).filter(Boolean))];
+  if (!refKey || !handles.length) {
+    return res.redirect('/admin/advent?error=' + encodeURIComponent('Cal un ID de publicació i almenys un usuari d\u2019Instagram.'));
+  }
+  const premiats = [];
+  const noTrobats = [];
+  for (const h of handles) {
+    const u = db.prepare('SELECT id FROM users WHERE LOWER(instagram) = ?').get(h);
+    if (!u) { noTrobats.push(h); continue; }
+    try {
+      afegeixParticipacio(u.id, source, 1, refKey);
+      premiats.push(h);
+    } catch { /* ja premiat per aquesta publicació: s'ignora, no duplica */ }
+  }
+  log(req.session.user.id, 'advent_premi_instagram', 'advent', 0,
+    `${source} post=${refKey} premiats=${premiats.length} no_trobats=${noTrobats.length}`);
+  const resum = `Premi Instagram: ${premiats.length} premiats, ${noTrobats.length} no trobats`
+    + (noTrobats.length ? ` (${noTrobats.join(', ')})` : '');
+  res.redirect('/admin/advent?fet=' + encodeURIComponent(resum));
 });
 
 export default r;

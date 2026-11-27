@@ -48,6 +48,20 @@
 </table>
 <% } else { %><p>Encara no s'ha fet cap sorteig.</p><% } %>
 
+<h2 class="seccio">Premi per interacció a Instagram</h2>
+<p class="meta">+1 participació per al gran sorteig final a cada participant que comenti o doni a m'agrada a una publicació. Enganxa els usuaris d'Instagram (un per línia, amb o sense @) i l'ID de la publicació. Només es premia qui té l'usuari d'Instagram desat al seu compte; repetir el mateix premi per a la mateixa publicació no duplica participacions.</p>
+<form class="formulari" action="/admin/advent/premi-instagram" method="post" style="max-width:40rem">
+  <div class="camp"><label>Usuaris d'Instagram (un per línia)</label><textarea name="handles" rows="5" placeholder="@usuari1&#10;@usuari2"></textarea></div>
+  <div class="camp"><label>ID de la publicació</label><input name="post_id" maxlength="120" placeholder="p. ex. 18038581556906674"></div>
+  <div class="camp"><label>Tipus d'interacció</label>
+    <select name="source">
+      <option value="instagram_comment">Comentari (+1)</option>
+      <option value="instagram_like">M'agrada (+1)</option>
+    </select>
+  </div>
+  <button class="boto menut" type="submit">Premia aquestes interaccions</button>
+</form>
+
 <div class="fila" style="align-items:flex-start;gap:2rem">
   <div>
     <h2 class="seccio">Qui més amics ha portat</h2>
