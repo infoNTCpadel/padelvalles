@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import db from '../db.js';
-import { sendVerificationEmail, sendPasswordReset, afegirALlistaBrevo } from '../mail.js';
+import { sendVerificationEmail, sendPasswordReset, sincronitzaContacteBrevo } from '../mail.js';
 import { permet } from '../lib/rateLimit.js';
 import { codiReferitDe, usuariPerCodiReferit, abonaReferit } from '../lib/advent.js';
 import { NIVELLS } from '../brand.js';
@@ -115,9 +115,11 @@ r.get('/verifica/:token', (req, res) => {
   db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(tok.user_id);
   db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(tok.user_id);
   if (req.session.user && req.session.user.id === tok.user_id) req.session.user.email_verified = 1;
-  // Alta a la llista de Brevo: només si ho ha consentit i amb l'email ja verificat
+  // Alta a Brevo: TOTS els usuaris verificats són contactes, amb BUTLLETI
+  // segons el seu consentiment (true/false). L'email no verificat no hi
+  // entra: evita omplir Brevo d'emails erronis o falsos.
   const nou = db.prepare('SELECT email, name, newsletter FROM users WHERE id = ?').get(tok.user_id);
-  if (nou && nou.newsletter) afegirALlistaBrevo(nou.email, nou.name);
+  if (nou) sincronitzaContacteBrevo(nou.email, nou.name, !!nou.newsletter);
   // Calendari d'Advent: abona les participacions a qui el va convidar (idempotent)
   try { abonaReferit(tok.user_id); } catch { /* mai no bloqueja la verificació */ }
   res.redirect('/elmeucompte?verificat=1');

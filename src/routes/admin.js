@@ -6,7 +6,7 @@ import { requireRole } from '../middleware.js';
 import { sorteigDiari, sorteigFinal, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
 import { COMARQUES } from '../brand.js';
 import { dirPujades } from './club.js';
-import { sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, afegirALlistaBrevo } from '../mail.js';
+import { sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, sincronitzaContacteBrevo, asseguraAtributButlleti, llistaSegmentsBrevo } from '../mail.js';
 
 const r = Router();
 r.use(requireRole('admin'));
@@ -361,7 +361,7 @@ r.get('/usuaris', (req, res) => {
   const filtre = req.query.f === 'no-verificats' ? 'WHERE email_verified = 0' : '';
   const usuaris = db.prepare(`SELECT id, name, email, role, email_verified, created_at FROM users ${filtre} ORDER BY created_at DESC LIMIT 200`).all();
   const totalNoVerificats = db.prepare('SELECT COUNT(*) n FROM users WHERE email_verified = 0').get().n;
-  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null });
+  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null });
 });
 
 // Esborrar un compte NO verificat (neteja d'emails erronis o spam; la FK fa cascada)
@@ -400,7 +400,7 @@ r.post('/usuaris/:id/reenvia-verificacio', (req, res) => {
 });
 
 // Verificar manualment un compte: mateixos efectes que clicar l'enllaç
-// (alta a la llista de Brevo si ho va consentir + referit de l'Advent).
+// (alta a Brevo amb BUTLLETI segons el consentiment + referit de l'Advent).
 // PENDENT quan es desplegui el Passaport: afegir-hi abonaReferitPassaport,
 // com ja fa /verifica/:token. Si l'usuari està connectat en aquell moment,
 // haurà de tornar a entrar perquè la seva sessió es refresqui.
@@ -409,11 +409,51 @@ r.post('/usuaris/:id/verifica', (req, res) => {
   if (u && !u.email_verified) {
     db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(u.id);
     db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(u.id);
-    if (u.newsletter) afegirALlistaBrevo(u.email, u.name);
+    sincronitzaContacteBrevo(u.email, u.name, !!u.newsletter);
     try { abonaReferit(u.id); } catch { /* mai no bloqueja la verificació */ }
     log(req.session.user.id, 'usuari_verificat_manual', 'user', u.id, u.email);
   }
   res.redirect('/admin/usuaris?f=no-verificats&verificat=1');
+});
+
+// Sincronització amb Brevo (model de consentiment): crea l'atribut BUTLLETI
+// si falta, puja tots els usuaris registrats amb el seu consentiment actual
+// i els leads de la guia amb BUTLLETI=true. Idempotent: es pot executar
+// tantes vegades com calgui (l'atribut només es crea un cop i l'upsert de
+// contactes no duplica res). Els segments «Consentits» i «No consentits»
+// NO es poden crear per API (Brevo només els llista): es creen al dashboard
+// (CRM > Contactes > Segments); aquí només es comprova si ja hi són.
+// Els usuaris no verificats també es pugen: són comptes registrats reals.
+r.post('/brevo/sincronitza', async (req, res) => {
+  const resum = { atribut: 'error', segments: {}, usuaris: 0, ambButlleti: 0, senseButlleti: 0, leads: 0, errors: [] };
+  try {
+    resum.atribut = (await asseguraAtributButlleti()) ? 'llest' : 'error';
+    const segments = await llistaSegmentsBrevo();
+    const noms = segments.map(s => s.name);
+    resum.segments = { Consentits: noms.includes('Consentits'), 'No consentits': noms.includes('No consentits') };
+    const usuaris = db.prepare('SELECT email, name, newsletter FROM users').all();
+    for (const u of usuaris) {
+      const ok = await sincronitzaContacteBrevo(u.email, u.name, !!u.newsletter);
+      if (ok) { resum.usuaris++; if (u.newsletter) resum.ambButlleti++; else resum.senseButlleti++; }
+      else resum.errors.push(u.email);
+    }
+    const leads = db.prepare('SELECT email, nom FROM guia_leads').all();
+    for (const l of leads) {
+      const ok = await sincronitzaContacteBrevo(l.email, l.nom, true);
+      if (ok) resum.leads++;
+      else resum.errors.push(l.email);
+    }
+    log(req.session.user.id, 'brevo_sincronitza', 'brevo', 0,
+      `usuaris=${resum.usuaris} butlleti=${resum.ambButlleti}/${resum.senseButlleti} leads=${resum.leads} errors=${resum.errors.length}`);
+  } catch (e) {
+    resum.errors.push('general: ' + e.message);
+  }
+  const parts = [`Sincronitzats ${resum.usuaris} usuaris (${resum.ambButlleti} amb butlletí, ${resum.senseButlleti} sense) i ${resum.leads} leads de la guia.`];
+  if (resum.atribut !== 'llest') parts.push('Atribut BUTLLETI: error (mira el log del servidor).');
+  const falten = ['Consentits', 'No consentits'].filter(n => !resum.segments[n]);
+  if (falten.length) parts.push(`Segments que falten a Brevo (crea'ls a CRM > Contactes > Segments): ${falten.join(', ')}.`);
+  if (resum.errors.length) parts.push(`Errors (${resum.errors.length}): ${resum.errors.slice(0, 5).join(', ')}${resum.errors.length > 5 ? '…' : ''}`);
+  res.redirect('/admin/usuaris?brevo=' + encodeURIComponent(parts.join(' ')));
 });
 
 r.get('/historial', (req, res) => {

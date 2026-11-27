@@ -7,7 +7,7 @@
 
 import express from 'express';
 import db from '../db.js';
-import { afegirALlistaBrevo } from '../mail.js';
+import { sincronitzaContacteBrevo } from '../mail.js';
 
 const r = express.Router();
 
@@ -45,7 +45,9 @@ r.post('/guia', async (req, res) => {
   } catch (e) {
     console.error('[guia] error desant el lead:', e.message);
   }
-  await afegirALlistaBrevo(email, nom);
+  // El formulari exigeix el consentiment (privacitat) per rebre la guia:
+  // el lead entra a Brevo amb BUTLLETI=true.
+  await sincronitzaContacteBrevo(email, nom, true);
   res.render('guia-gracies', { titol: 'La guia és teva!' });
 });
 
