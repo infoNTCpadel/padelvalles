@@ -10,9 +10,6 @@
 <% if (esborrat) { %><div class="avis">Compte esborrat.</div><% } %>
 <% if (typeof reenvit !== 'undefined' && reenvit) { %><div class="avis">Correu de verificació reenviat.</div><% } %>
 <% if (typeof verificat !== 'undefined' && verificat) { %><div class="avis">Compte verificat manualment.</div><% } %>
-<% if (typeof brevo !== 'undefined' && brevo) { %><div class="avis"><%= brevo %></div><% } %>
-<form class="enlinia" action="/admin/brevo/sincronitza" method="post" onsubmit="return confirm('Sincronitzar tots els usuaris i els leads de la guia amb Brevo? (crea l\u2019atribut BUTLLETI si falta; no esborra mai cap contacte)')"><button class="boto secundari">Sincronitza Brevo (atribut + contactes)</button></form>
-<p class="meta">Brevo: tots els usuaris registrats són contactes amb l'atribut BUTLLETI (true = consent el butlletí). Els segments «Consentits» i «No consentits» es creen al dashboard de Brevo (CRM &gt; Contactes &gt; Segments).</p>
 <table class="llista">
   <tr><th>Nom</th><th>Email</th><th>Rol</th><th>Verificat</th><th>Alta</th><th></th></tr>
   <% for (const u of usuaris) { %>

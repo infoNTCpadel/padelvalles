@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import db from '../db.js';
-import { sendVerificationEmail, sendPasswordReset, sincronitzaContacteBrevo } from '../mail.js';
+import { sendVerificationEmail, sendPasswordReset, afegirALlistaBrevo } from '../mail.js';
 import { permet } from '../lib/rateLimit.js';
 import { codiReferitDe, usuariPerCodiReferit, abonaReferit } from '../lib/advent.js';
 import { NIVELLS } from '../brand.js';
@@ -18,12 +18,6 @@ function netejaTelefon(v) {
   return /^[+0-9][0-9 .\-()]*$/.test(t) ? t : '';
 }
 
-// Usuari d'Instagram: sense @ inicial, en minúscules; buit si no n'hi ha.
-// S'usa per creuar els comentaris i «m'agrada» de l'Advent amb el compte web.
-function netejaInstagram(v) {
-  return String(v || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
-}
-
 function sessio(user) {
   return { id: user.id, email: user.email, name: user.name, role: user.role, email_verified: !!user.email_verified };
 }
@@ -37,7 +31,7 @@ r.get('/registre', (req, res) => {
 });
 
 r.post('/registre', (req, res) => {
-  const { nom = '', email = '', contrasenya = '', nivell = '', telefon = '', instagram = '', next = '' } = req.body;
+  const { nom = '', email = '', contrasenya = '', nivell = '', telefon = '', next = '' } = req.body;
   const em = email.trim().toLowerCase();
   if (!nom.trim() || !em || contrasenya.length < 6) {
     return res.render('registre', { titol: "Registre't", error: 'Omple tots els camps (la contrasenya, mínim 6 caràcters).', NIVELLS, next });
@@ -50,8 +44,8 @@ r.post('/registre', (req, res) => {
   }
   const hash = bcrypt.hashSync(contrasenya, 10);
   const butlleti = req.body.butlleti === 'on' ? 1 : 0;
-  const info = db.prepare('INSERT INTO users (email, password_hash, name, level, phone, instagram, newsletter) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(em, hash, nom.trim(), nivellValid(nivell), netejaTelefon(telefon), netejaInstagram(instagram), butlleti);
+  const info = db.prepare('INSERT INTO users (email, password_hash, name, level, phone, newsletter) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(em, hash, nom.trim(), nivellValid(nivell), netejaTelefon(telefon), butlleti);
   // Calendari d'Advent: codi de referit propi i vincle amb qui l'ha convidat
   // (les participacions s'abonen quan verifiqui l'email, vegeu /verifica/:token)
   try {
@@ -115,11 +109,9 @@ r.get('/verifica/:token', (req, res) => {
   db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(tok.user_id);
   db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(tok.user_id);
   if (req.session.user && req.session.user.id === tok.user_id) req.session.user.email_verified = 1;
-  // Alta a Brevo: TOTS els usuaris verificats són contactes, amb BUTLLETI
-  // segons el seu consentiment (true/false). L'email no verificat no hi
-  // entra: evita omplir Brevo d'emails erronis o falsos.
+  // Alta a la llista de Brevo: només si ho ha consentit i amb l'email ja verificat
   const nou = db.prepare('SELECT email, name, newsletter FROM users WHERE id = ?').get(tok.user_id);
-  if (nou) sincronitzaContacteBrevo(nou.email, nou.name, !!nou.newsletter);
+  if (nou && nou.newsletter) afegirALlistaBrevo(nou.email, nou.name);
   // Calendari d'Advent: abona les participacions a qui el va convidar (idempotent)
   try { abonaReferit(tok.user_id); } catch { /* mai no bloqueja la verificació */ }
   res.redirect('/elmeucompte?verificat=1');

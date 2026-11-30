@@ -30,8 +30,6 @@
   <div class="camp"><label>Email</label><input value="<%= user.email %>" disabled></div>
   <div class="camp"><label>Mòbil</label><input name="telefon" type="tel" maxlength="20" value="<%= user.phone || '' %>" placeholder="600 123 456">
     <p class="meta">Només el veurà el club organitzador dels tornejos on t'inscriguis.</p></div>
-  <div class="camp"><label>Usuari d'Instagram (opcional)</label><input name="instagram" maxlength="40" value="<%= user.instagram || '' %>" placeholder="@usuari">
-    <p class="meta">Per sumar participacions extra de l'Advent quan comentis o donis a m'agrada als nostres posts.</p></div>
   <div class="camp"><label>El teu nivell</label>
     <select name="nivell"><option value="">-- Tria --</option><% for (const n of NIVELLS) { %><option value="<%= n.id %>" <%= user.level === n.id ? 'selected' : '' %> title="<%= n.descripcio %>"><%= n.nom %> (<%= n.rang %>)</option><% } %></select>
   </div>
