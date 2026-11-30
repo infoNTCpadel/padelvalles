@@ -9,7 +9,8 @@ import db from '../db.js';
 import { inscripcioOberta, inscripcioDe } from './inscripcions.js';
 import { fmtDataCurta } from '../poster.js';
 import { fmtDeadline } from '../brand.js';
-import { sendResumDiariClub, sendRecordatoriTancament } from '../mail.js';
+import { sendResumDiariClub, sendRecordatoriTancament, sendRecordatoriAdvent } from '../mail.js';
+import { estatCalendari } from './advent.js';
 
 const HORA_EXECUCIO = 8; // Europe/Madrid
 
@@ -133,7 +134,47 @@ async function recordatorisTancament() {
 async function tascaDiaria() {
   await resumDiariClubs();
   await recordatorisTancament();
+  await recordatorisAdvent();
   purgaNoVerificats();
+}
+
+// --- Calendari d'Advent: recordatori diari a qui encara no ha obert la casella ---
+// Actius (han obert alguna casella): cada dia, fins que obrin la del dia.
+// Mai han obert: només els dies 1, 3, 7 i 14, per no insistir cada dia.
+// Només a usuaris verificats: els no verificats no poden participar i
+// reben els correus de verificació. Els que consenten el butlletí (newsletter)
+// reben també el primer avís encara que no hagin obert mai.
+async function recordatorisAdvent() {
+  const est = estatCalendari();
+  if (est.fase !== 'durant') return;
+  const dia = est.dia;
+  // Actius: han obert alguna casella i avui encara no
+  const actius = db.prepare(`
+    SELECT u.id, u.name, u.email FROM users u
+    WHERE u.email_verified = 1
+      AND EXISTS (SELECT 1 FROM advent_opens o WHERE o.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM advent_opens o WHERE o.user_id = u.id AND o.day = ?)
+  `).all(dia);
+  let nActius = 0;
+  for (const u of actius) {
+    await sendRecordatoriAdvent(u.email, u.name, dia, true);
+    nActius++;
+  }
+  if (nActius) console.log(`[programador] recordatori advent: dia ${dia} (${nActius} avisos)`);
+  // Mai han obert: només els dies 1, 3, 7 i 14, i només si consenten el butlletí
+  if ([1, 3, 7, 14].includes(dia)) {
+    const nous = db.prepare(`
+      SELECT u.id, u.name, u.email FROM users u
+      WHERE u.email_verified = 1 AND u.newsletter = 1
+        AND NOT EXISTS (SELECT 1 FROM advent_opens o WHERE o.user_id = u.id)
+    `).all();
+    let nNous = 0;
+    for (const u of nous) {
+      await sendRecordatoriAdvent(u.email, u.name, dia, false);
+      nNous++;
+    }
+    if (nNous) console.log(`[programador] recordatori advent (mai han obert): dia ${dia} (${nNous} avisos)`);
+  }
 }
 
 // Purga de comptes que no han verificat l'email en 30 dies (emails erronis o spam).

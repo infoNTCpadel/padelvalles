@@ -30,6 +30,11 @@
     <span class="etiqueta">📅 <%= meu.obertes %> de 24 caselles obertes</span>
     <span class="etiqueta">👥 <%= meu.amics %> amics convidats verificats</span>
   </div>
+  <% if (meu.instagram) { %>
+    <p class="meta">📸 El teu Instagram: <strong>@<%= meu.instagram %></strong> · <a href="/elmeucompte">Canvia'l</a></p>
+  <% } else { %>
+    <p class="meta">📸 No tens l'usuari d'Instagram desat: <a href="/elmeucompte">afegeix-lo al teu compte</a> per no perdre't el +1 per interacció.</p>
+  <% } %>
   <p style="margin:.9rem 0 .3rem"><strong>Convida els teus amics i suma +2 per cap:</strong></p>
   <div class="fila">
     <input id="enllac-referit" readonly value="<%= meu.enllac %>" style="flex:1;min-width:260px;padding:.5rem .7rem;border:1px solid var(--vora);border-radius:8px;font-family:monospace">

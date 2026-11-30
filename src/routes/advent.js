@@ -47,12 +47,14 @@ r.get('/calendari', (req, res) => {
     const obertesMap = new Map(obertes.map(o => [o.day, o]));
     const codi = codiReferitDe(uid);
     const enllac = `${res.locals.appUrl}/calendari?ref=${codi}`;
+    const instagram = db.prepare('SELECT instagram FROM users WHERE id = ?').get(uid)?.instagram || '';
     meu = {
       participacions: totalParticipacions(uid),
       obertes: obertes.length,
       obertesMap,
       codi,
       enllac,
+      instagram,
       amics: db.prepare(`SELECT COUNT(*) n FROM advent_entries WHERE user_id = ? AND source = 'referral'`).get(uid).n,
       whatsapp: 'https://wa.me/?text=' + encodeURIComponent(
         `🎄 Participa al Calendari d'Advent de PadelVallès: un regal de pàdel cada dia i un gran premi final valorat en ${VALOR_GRAN_PREMI} €. Registra't amb el meu enllaç: ${enllac}`),

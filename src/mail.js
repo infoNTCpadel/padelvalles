@@ -306,6 +306,24 @@ export function sendRecordatoriTancament(email, nom, torneigNom, torneigId, data
   });
 }
 
+// Calendari d'Advent: recordatori diari per obrir la casella del dia.
+// jaComencat = ja ha obert alguna casella (actiu); si no, és el primer avís.
+export function sendRecordatoriAdvent(email, nom, dia, jaComencat) {
+  return envia({
+    to: email, name: nom, tag: 'recordatori advent',
+    subject: jaComencat
+      ? `🎄 Avui toca obrir la casella ${dia} del Calendari d'Advent`
+      : `🎄 El Calendari d'Advent ja ha començat: obre la teva primera casella`,
+    html: jaComencat
+      ? `<p>Hola ${esc(nom)},</p>
+      <p>Avui encara no has obert la casella <strong>${dia}</strong> del Calendari d'Advent de PadelVallès. Obre-la i entra al sorteig del regal d'avui, i suma una participació per al gran premi final del dia 24.</p>
+      <p><a href="${APP_URL}/calendari">Obre la casella d'avui</a></p>`
+      : `<p>Hola ${esc(nom)},</p>
+      <p>El Calendari d'Advent de PadelVallès ja està en marxa i encara no has obert cap casella. Cada dia hi ha un regal de pàdel en joc i un gran premi final el dia 24.</p>
+      <p><a href="${APP_URL}/calendari">Obre la teva primera casella</a></p>`,
+  });
+}
+
 export function sendParellaAfegidaClub(email, nom, torneigNom, categoria, enEspera) {
   return envia({
     to: email, name: nom, tag: 'alta manual',

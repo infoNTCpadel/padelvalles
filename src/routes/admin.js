@@ -359,7 +359,7 @@ r.post('/clubs/claims/:id/rebutja', (req, res) => {
 
 r.get('/usuaris', (req, res) => {
   const filtre = req.query.f === 'no-verificats' ? 'WHERE email_verified = 0' : '';
-  const usuaris = db.prepare(`SELECT id, name, email, role, email_verified, created_at FROM users ${filtre} ORDER BY created_at DESC LIMIT 200`).all();
+  const usuaris = db.prepare(`SELECT id, name, email, role, email_verified, created_at, instagram FROM users ${filtre} ORDER BY created_at DESC LIMIT 200`).all();
   const totalNoVerificats = db.prepare('SELECT COUNT(*) n FROM users WHERE email_verified = 0').get().n;
   res.render('admin/usuaris', { titol: 'Usuaris', usuaris, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null });
 });
@@ -481,14 +481,51 @@ r.get('/advent', (req, res) => {
   const ranking = db.prepare(`
     SELECT u.name, SUM(e.points) pts FROM advent_entries e JOIN users u ON u.id = e.user_id
     GROUP BY e.user_id ORDER BY pts DESC LIMIT 10`).all();
+  // Llistat complet de participacions: tots els participants amb desglossament
+  // per origen (obrir / quiz / referits / ratxa), caselles obertes i Instagram.
+  const tots = db.prepare(`
+    SELECT u.id, u.name, u.email, u.instagram, u.email_verified,
+      COALESCE(SUM(e.points), 0) AS pts,
+      COALESCE(SUM(CASE WHEN e.source = 'open' THEN e.points ELSE 0 END), 0) AS pts_obrir,
+      COALESCE(SUM(CASE WHEN e.source = 'quiz' THEN e.points ELSE 0 END), 0) AS pts_quiz,
+      COALESCE(SUM(CASE WHEN e.source = 'referral' THEN e.points ELSE 0 END), 0) AS pts_referit,
+      COALESCE(SUM(CASE WHEN e.source = 'bonus' THEN e.points ELSE 0 END), 0) AS pts_ratxa,
+      (SELECT COUNT(*) FROM advent_opens o WHERE o.user_id = u.id) AS caselles
+    FROM users u LEFT JOIN advent_entries e ON e.user_id = u.id
+    GROUP BY u.id HAVING pts > 0 OR caselles > 0
+    ORDER BY pts DESC, u.name ASC`).all();
   const draws = db.prepare(`
     SELECT d.*, u.name AS guanyador, u.email AS guanyador_email
     FROM advent_draws d LEFT JOIN users u ON u.id = d.winner_user_id
     ORDER BY d.created_at DESC`).all();
   res.render('admin/advent', {
-    titol: "Calendari d'Advent", dies, obertsPerDia, stats, topReferidors, ranking, draws,
+    titol: "Calendari d'Advent", dies, obertsPerDia, stats, topReferidors, ranking, tots, draws,
     fet: req.query.fet || null, error: req.query.error || null,
   });
+});
+
+// CSV amb totes les participacions de l'Advent (mateixes dades de la taula)
+r.get('/advent/participacions.csv', (req, res) => {
+  const files = ['nom;email;instagram;verificat;total;obrir;quiz;referits;ratxa;caselles'];
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const tots = db.prepare(`
+    SELECT u.name, u.email, u.instagram, u.email_verified,
+      COALESCE(SUM(e.points), 0) AS pts,
+      COALESCE(SUM(CASE WHEN e.source = 'open' THEN e.points ELSE 0 END), 0) AS pts_obrir,
+      COALESCE(SUM(CASE WHEN e.source = 'quiz' THEN e.points ELSE 0 END), 0) AS pts_quiz,
+      COALESCE(SUM(CASE WHEN e.source = 'referral' THEN e.points ELSE 0 END), 0) AS pts_referit,
+      COALESCE(SUM(CASE WHEN e.source = 'bonus' THEN e.points ELSE 0 END), 0) AS pts_ratxa,
+      (SELECT COUNT(*) FROM advent_opens o WHERE o.user_id = u.id) AS caselles
+    FROM users u LEFT JOIN advent_entries e ON e.user_id = u.id
+    GROUP BY u.id HAVING pts > 0 OR caselles > 0
+    ORDER BY pts DESC, u.name ASC`).all();
+  for (const t of tots) {
+    files.push([q(t.name), q(t.email), q(t.instagram || ''), q(t.email_verified ? 'sí' : 'no'),
+      q(t.pts), q(t.pts_obrir), q(t.pts_quiz), q(t.pts_referit), q(t.pts_ratxa), q(t.caselles)].join(';'));
+  }
+  res.type('text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="advent-participacions.csv"');
+  res.send('﻿' + files.join('\n'));
 });
 
 r.post('/advent/dia/:day', (req, res) => {

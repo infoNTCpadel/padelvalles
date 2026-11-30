@@ -14,9 +14,9 @@
 <form class="enlinia" action="/admin/brevo/sincronitza" method="post" onsubmit="return confirm('Sincronitzar tots els usuaris i els leads de la guia amb Brevo? (crea l\u2019atribut BUTLLETI si falta; no esborra mai cap contacte)')"><button class="boto secundari">Sincronitza Brevo (atribut + contactes)</button></form>
 <p class="meta">Brevo: tots els usuaris registrats són contactes amb l'atribut BUTLLETI (true = consent el butlletí). Els segments «Consentits» i «No consentits» es creen al dashboard de Brevo (CRM &gt; Contactes &gt; Segments).</p>
 <table class="llista">
-  <tr><th>Nom</th><th>Email</th><th>Rol</th><th>Verificat</th><th>Alta</th><th></th></tr>
+  <tr><th>Nom</th><th>Email</th><th>Instagram</th><th>Rol</th><th>Verificat</th><th>Alta</th><th></th></tr>
   <% for (const u of usuaris) { %>
-    <tr><td><%= u.name %></td><td><%= u.email %></td><td><%= u.role %></td>
+    <tr><td><%= u.name %></td><td><%= u.email %></td><td><%= u.instagram ? '@' + u.instagram : '—' %></td><td><%= u.role %></td>
     <td><%= u.email_verified ? 'Sí' : 'No' %></td><td><%= u.created_at.slice(0,10) %></td>
     <td>
       <% if (!u.email_verified) { %>
