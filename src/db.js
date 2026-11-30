@@ -10,6 +10,7 @@ import { sembraCandidats20261026 } from './seed-candidats-20261026.js';
 import { sembraCandidats20261102 } from './seed-candidats-20261102.js';
 import { sembraCandidats20261130 } from './seed-candidats-20261130.js';
 import { actualitzaPremisAdvent20261114 } from './seed-advent-premis-20261114.js';
+import { sembraEmailsClubs20261118 } from './seed-emails-clubs-20261118.js';
 
 const dataDir = process.env.DATA_DIR || path.join(process.cwd(), 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -113,6 +114,26 @@ CREATE TABLE IF NOT EXISTS interests (
   tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_id, tournament_id)
+);
+
+-- Leads del lead magnet «10 errors que et fan perdre partits» (/guia):
+-- un per email; font indica d'on ve (ig-dm, ig-bio, web...).
+CREATE TABLE IF NOT EXISTS guia_leads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  nom TEXT DEFAULT '',
+  font TEXT NOT NULL DEFAULT 'web',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- DM privats ja enviats pel webhook d'Instagram (una sola resposta per
+-- comentari; Meta pot reenviar el webhook i no s'ha de duplicar el DM).
+CREATE TABLE IF NOT EXISTS ig_dm_sent (
+  comment_id TEXT PRIMARY KEY,
+  media_id TEXT DEFAULT '',
+  username TEXT DEFAULT '',
+  paraula TEXT NOT NULL DEFAULT 'guia',
+  sent_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS follows (
@@ -364,6 +385,7 @@ for (const [taula, columna, def] of [
   ['matches', 'pista', `TEXT DEFAULT ''`],
   ['users', 'referral_code', `TEXT DEFAULT ''`],
   ['users', 'referred_by_id', `INTEGER REFERENCES users(id)`],
+  ['users', 'instagram', `TEXT DEFAULT ''`],
 ]) {
   const cols = db.prepare(`PRAGMA table_info(${taula})`).all();
   if (!cols.some(c => c.name === columna)) db.exec(`ALTER TABLE ${taula} ADD COLUMN ${columna} ${def}`);
@@ -530,6 +552,7 @@ sembraDeadlineOha20261021(db);
 sembraCandidats20261026(db);
 sembraCandidats20261102(db);
 sembraCandidats20261130(db);
+sembraEmailsClubs20261118(db);
 
 // --- Calendari d'Advent (mòdul ocult: només accessible per la ruta directa
 // /calendari; cap enllaç des del web, vegeu src/routes/advent.js) ---

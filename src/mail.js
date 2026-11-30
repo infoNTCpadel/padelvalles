@@ -27,7 +27,7 @@ export async function sendVerificationEmail(email, nom, token) {
     <p><a href="${url}">${url}</a></p>
     <p>Si no has creat aquest compte, ignora aquest missatge.</p>`;
   try {
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    const r = await fetch(`${BREVO_API_BASE}/v3/smtp/email`, {
       method: 'POST',
       headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
@@ -43,58 +43,119 @@ export async function sendVerificationEmail(email, nom, token) {
   }
 }
 
-// --- Llista de Brevo: alta automàtica dels usuaris que ho han consentit ---
+// --- Brevo: model de consentiment (TOTS els usuaris són contactes) ---
+// Cada usuari registrat és un contacte de la llista 'padelvalles', amb
+// l'atribut booleà BUTLLETI (true = consent el butlletí, false = no).
+// Segments a Brevo (es creen AL DASHBOARD: CRM > Contactes > Segments):
+//   «Consentits» (BUTLLETI és true) i «No consentits» (BUTLLETI és false).
+// L'API v3 de Brevo NO permet crear segments (GET /contacts/segments només
+// els llista): aquí només es comprova si ja hi són.
+// Mai no s'esborra cap contacte ni es treu ningú de la llista: qui es dona
+// de baixa del butlletí passa a BUTLLETI=false i segueix sent contacte.
 // La llista es busca pel nom ('padelvalles'); es pot fixar l'ID amb BREVO_LIST_ID.
+// BREVO_API_BASE només és per a proves (per defecte, l'API real de Brevo).
+const BREVO_API_BASE = (process.env.BREVO_API_BASE || 'https://api.brevo.com').replace(/\/$/, '');
+const ATRIBUT_BUTLLETI = 'BUTLLETI';
+
+async function cridaBrevo(path, { method = 'GET', body } = {}) {
+  const r = await fetch(`${BREVO_API_BASE}/v3${path}`, {
+    method,
+    headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let dades = null;
+  try { dades = await r.json(); } catch { /* respostes buides */ }
+  return { ok: r.ok, status: r.status, dades };
+}
+
 let llistaIdCache = null;
 async function idLlistaBrevo() {
   if (process.env.BREVO_LIST_ID) return Number(process.env.BREVO_LIST_ID);
   if (llistaIdCache) return llistaIdCache;
-  const r = await fetch('https://api.brevo.com/v3/contacts/lists?limit=50', {
-    headers: { 'api-key': BREVO_API_KEY, accept: 'application/json' },
-  });
+  const r = await cridaBrevo('/contacts/lists?limit=50');
   if (!r.ok) throw new Error('llistes: HTTP ' + r.status);
-  const dades = await r.json();
-  const llista = (dades.lists || []).find(l => String(l.name || '').toLowerCase() === 'padelvalles');
+  const llista = ((r.dades && r.dades.lists) || []).find(l => String(l.name || '').toLowerCase() === 'padelvalles');
   if (!llista) throw new Error('llista "padelvalles" no trobada a Brevo');
   llistaIdCache = llista.id;
   return llista.id;
 }
 
-export async function afegirALlistaBrevo(email, nom) {
-  if (!BREVO_API_KEY) { console.log(`[brevo] sense clau: no s'afegeix ${email} a la llista`); return; }
+// Crea l'atribut normal BUTLLETI (booleà) si encara no existeix a Brevo.
+// Idempotent: un 400 («ja existeix») es tracta com a èxit. La promesa en
+// curs es comparteix: dues verificacions simultànies no el creen dues vegades.
+let atributAssegurat = false;
+let atributPromesa = null;
+export async function asseguraAtributButlleti() {
+  if (!BREVO_API_KEY) { console.log('[brevo] sense clau: no es comprova l\u2019atribut BUTLLETI'); return false; }
+  if (atributAssegurat) return true;
+  if (!atributPromesa) atributPromesa = asseguraAtributButlletiReal().finally(() => { atributPromesa = null; });
+  return atributPromesa;
+}
+async function asseguraAtributButlletiReal() {
   try {
-    const listId = await idLlistaBrevo();
-    const r = await fetch('https://api.brevo.com/v3/contacts', {
-      method: 'POST',
-      headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        email,
-        attributes: { NOMBRE: nom || '' },
-        listIds: [listId],
-        updateEnabled: true,
-      }),
+    const llista = await cridaBrevo('/contacts/attributes');
+    const atributs = (llista.dades && (llista.dades.attributes || llista.dades)) || [];
+    const noms = (Array.isArray(atributs) ? atributs : []).map(a => String(a.name || '').toUpperCase());
+    if (noms.includes(ATRIBUT_BUTLLETI)) { atributAssegurat = true; return true; }
+    const crea = await cridaBrevo(`/contacts/attributes/normal/${ATRIBUT_BUTLLETI}`, {
+      method: 'POST', body: { type: 'boolean' },
     });
-    if (!r.ok) console.error('[brevo] no s’ha pogut afegir a la llista:', r.status, await r.text());
-    else console.log(`[brevo] ${email} afegit a la llista padelvalles`);
+    if (crea.ok || crea.status === 400) { // 400 = ja existeix
+      atributAssegurat = true;
+      console.log(`[brevo] atribut ${ATRIBUT_BUTLLETI} llest`);
+      return true;
+    }
+    console.error('[brevo] no s\u2019ha pogut crear l\u2019atribut BUTLLETI:', crea.status, JSON.stringify(crea.dades));
+    return false;
   } catch (e) {
-    console.error('[brevo] error afegint a la llista:', e.message);
+    console.error('[brevo] error assegurant l\u2019atribut BUTLLETI:', e.message);
+    return false;
   }
 }
 
-export async function treureDeLlistaBrevo(email) {
-  if (!BREVO_API_KEY) { console.log(`[brevo] sense clau: no es treu ${email} de la llista`); return; }
+// Llista els segments que hi ha a Brevo (només lectura: l'API no en crea).
+export async function llistaSegmentsBrevo() {
+  if (!BREVO_API_KEY) return [];
   try {
-    const listId = await idLlistaBrevo();
-    const r = await fetch(`https://api.brevo.com/v3/contacts/lists/${listId}/contacts/remove`, {
-      method: 'POST',
-      headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ emails: [email] }),
-    });
-    if (!r.ok) console.error('[brevo] no s’ha pogut treure de la llista:', r.status, await r.text());
-    else console.log(`[brevo] ${email} tret de la llista padelvalles`);
+    const r = await cridaBrevo('/contacts/segments');
+    if (!r.ok) { console.error('[brevo] no s\u2019han pogut llistar els segments:', r.status); return []; }
+    const segs = (r.dades && (r.dades.segments || r.dades)) || [];
+    return (Array.isArray(segs) ? segs : []).map(s => ({ id: s.id, name: s.name }));
   } catch (e) {
-    console.error('[brevo] error traient de la llista:', e.message);
+    console.error('[brevo] error llistant segments:', e.message);
+    return [];
   }
+}
+
+// Crea o actualitza el contacte a Brevo amb el seu consentiment actual
+// (updateEnabled: true). Torna true si Brevo l'ha acceptat.
+export async function sincronitzaContacteBrevo(email, nom, butlleti) {
+  if (!BREVO_API_KEY) { console.log(`[brevo] sense clau: no es sincronitza ${email}`); return false; }
+  try {
+    await asseguraAtributButlleti();
+    const listId = await idLlistaBrevo();
+    const r = await cridaBrevo('/contacts', {
+      method: 'POST',
+      body: {
+        email,
+        attributes: { NOMBRE: nom || '', [ATRIBUT_BUTLLETI]: !!butlleti },
+        listIds: [listId],
+        updateEnabled: true,
+      },
+    });
+    if (!r.ok) { console.error('[brevo] no s\u2019ha pogut sincronitzar el contacte:', r.status, JSON.stringify(r.dades)); return false; }
+    console.log(`[brevo] ${email} sincronitzat (BUTLLETI=${!!butlleti})`);
+    return true;
+  } catch (e) {
+    console.error('[brevo] error sincronitzant el contacte:', e.message);
+    return false;
+  }
+}
+
+// Alta al butlletí = BUTLLETI true (i membre de la llista). Compat amb
+// les crides existents (guia, verificació d'admin).
+export async function afegirALlistaBrevo(email, nom) {
+  return sincronitzaContacteBrevo(email, nom, true);
 }
 
 // --- Fase 2: inscripcions ---
@@ -107,7 +168,7 @@ async function envia({ to, name, subject, tag, html }) {
     return;
   }
   try {
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    const r = await fetch(`${BREVO_API_BASE}/v3/smtp/email`, {
       method: 'POST',
       headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({

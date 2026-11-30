@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import db from '../db.js';
 import { requireLogin } from '../middleware.js';
 import { MODALITATS, NIVELLS, nomNivell } from '../brand.js';
-import { afegirALlistaBrevo, treureDeLlistaBrevo } from '../mail.js';
+import { sincronitzaContacteBrevo } from '../mail.js';
 
 const r = Router();
 
@@ -14,6 +14,12 @@ function nivellValid(id) {
 function netejaTelefon(v) {
   const t = String(v || '').trim().slice(0, 20);
   return /^[+0-9][0-9 .\-()]*$/.test(t) ? t : '';
+}
+
+// Usuari d'Instagram: sense @ inicial, en minúscules; buit si no n'hi ha.
+// S'usa per creuar els comentaris i «m'agrada» de l'Advent amb el compte web.
+function netejaInstagram(v) {
+  return String(v || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
 }
 
 // El meu compte (jugador)
@@ -80,20 +86,21 @@ r.get('/elmeucompte', requireLogin, (req, res) => {
 });
 
 r.post('/elmeucompte', requireLogin, (req, res) => {
-  const { nom = '', nivell = '', telefon = '' } = req.body;
-  db.prepare('UPDATE users SET name = ?, level = ?, phone = ? WHERE id = ?')
-    .run(nom.trim().slice(0, 80), nivellValid(nivell), netejaTelefon(telefon), req.session.user.id);
+  const { nom = '', nivell = '', telefon = '', instagram = '' } = req.body;
+  db.prepare('UPDATE users SET name = ?, level = ?, phone = ?, instagram = ? WHERE id = ?')
+    .run(nom.trim().slice(0, 80), nivellValid(nivell), netejaTelefon(telefon), netejaInstagram(instagram), req.session.user.id);
   req.session.user.name = nom.trim().slice(0, 80);
   res.redirect('/elmeucompte?guardat=1');
 });
 
-// Alta/baixa del butlletí (llista de Brevo)
+// Alta/baixa del butlletí des del perfil: actualitza l'atribut BUTLLETI
+// a Brevo (true = consent, false = no consent). El contacte NO s'esborra
+// mai de Brevo ni es treu de la llista: només canvia l'atribut.
 r.post('/elmeucompte/butlleti', requireLogin, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.user.id);
   const alta = req.body.accio === 'alta' ? 1 : 0;
   db.prepare('UPDATE users SET newsletter = ? WHERE id = ?').run(alta, user.id);
-  if (alta) afegirALlistaBrevo(user.email, user.name);
-  else treureDeLlistaBrevo(user.email);
+  sincronitzaContacteBrevo(user.email, user.name, !!alta);
   res.redirect('/elmeucompte?butlleti=ok');
 });
 
