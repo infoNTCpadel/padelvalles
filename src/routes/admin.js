@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import db, { esborraUsuari } from '../db.js';
 import { requireRole } from '../middleware.js';
-import { sorteigDiari, sorteigFinal, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
+import { sorteigDiari, sorteigFinal, publicaSorteig, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
 import { COMARQUES } from '../brand.js';
 import { dirPujades } from './club.js';
 import { sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, sincronitzaContacteBrevo, asseguraAtributButlleti, llistaSegmentsBrevo } from '../mail.js';
@@ -575,6 +575,15 @@ r.post('/advent/sorteig-final', (req, res) => {
   if (resultat.error) return res.redirect('/admin/advent?error=' + encodeURIComponent(resultat.error));
   log(req.session.user.id, 'advent_sorteig_final', 'advent', 24, 'guanyador uid=' + resultat.winner);
   res.redirect('/admin/advent?fet=sorteigfinal');
+});
+
+// Publica un sorteig pendent: el guanyador passa a ser públic a /calendari.
+r.post('/advent/sorteig-publica', (req, res) => {
+  const id = parseInt(req.body.id, 10);
+  const resultat = publicaSorteig(id);
+  if (resultat.error) return res.redirect('/admin/advent?error=' + encodeURIComponent(resultat.error));
+  log(req.session.user.id, 'advent_sorteig_publica', 'advent_draw', id);
+  res.redirect('/admin/advent?fet=publicat');
 });
 
 // Desfer un sorteig: elimina el registre (les participacions no es toquen),

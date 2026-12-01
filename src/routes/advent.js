@@ -31,13 +31,13 @@ r.get('/calendari', (req, res) => {
 
   const est = estatCalendari();
   const dies = db.prepare('SELECT * FROM advent_days ORDER BY day').all();
-  const guanyadors = {}; // dia -> nom del guanyador del sorteig diari
+  const guanyadors = {}; // dia -> nom del guanyador del sorteig diari (només els publicats)
   for (const d of db.prepare(`
     SELECT dr.day, u.name FROM advent_draws dr JOIN users u ON u.id = dr.winner_user_id
-    WHERE dr.scope = 'daily'`).all()) guanyadors[d.day] = d.name;
+    WHERE dr.scope = 'daily' AND dr.publicat = 1`).all()) guanyadors[d.day] = d.name;
   const finalDraw = db.prepare(`
     SELECT u.name FROM advent_draws dr JOIN users u ON u.id = dr.winner_user_id
-    WHERE dr.scope = 'final'`).get();
+    WHERE dr.scope = 'final' AND dr.publicat = 1`).get();
 
   let meu = null;
   let obertAvui = null;

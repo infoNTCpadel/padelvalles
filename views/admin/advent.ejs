@@ -13,21 +13,21 @@
 
 <h2 class="seccio">Sorteigs</h2>
 <div class="dades" style="margin-bottom:1rem">
-  <form class="enlinia" action="/admin/advent/sorteig-diari" method="post" onsubmit="return confirm('Fer el sorteig d\'aquest dia? El guanyador quedarà registrat i serà públic.')">
+  <form class="enlinia" action="/admin/advent/sorteig-diari" method="post" onsubmit="return confirm('Fer el sorteig d\'aquest dia? El guanyador quedarà PENDENT de publicar: el revisaràs a l\'historial i decidiràs si el publiques o el desfàs i tornes a sortejar.')">
     <label>Dia <select name="day">
       <% for (const d of dies) { %><option value="<%= d.day %>"><%= d.day %> de desembre</option><% } %>
     </select></label>
     <button class="boto menut" type="submit">Fes el sorteig del dia</button>
   </form>
-  <form class="enlinia" action="/admin/advent/sorteig-final" method="post" onsubmit="return confirm('Fer el GRAN sorteig final? Quedarà registrat (el podràs desfer des de l\'historial si cal).')" style="margin-left:1rem">
+  <form class="enlinia" action="/admin/advent/sorteig-final" method="post" onsubmit="return confirm('Fer el GRAN sorteig final? El guanyador quedarà PENDENT de publicar: el revisaràs a l\'historial i decidiràs si el publiques o el desfàs i tornes a sortejar.')" style="margin-left:1rem">
     <button class="boto" type="submit">⭐ Fes el gran sorteig final (dia 24)</button>
   </form>
-  <p class="meta">El sorteig diari tria un guanyador entre qui ha obert la casella d'aquell dia. El final pondera per participacions acumulades (totes les entrades del llibre compten). Si fas un sorteig de prova o hi ha un error, el pots desfer des de l'historial i tornar-lo a fer; les participacions no es toquen.</p>
+  <p class="meta">El sorteig diari tria un guanyador entre qui ha obert la casella d'aquell dia. El final pondera per participacions acumulades (totes les entrades del llibre compten). El guanyador NO es publica sol: queda pendent a l'historial fins que el publiquis tu; si no t'agrada qui ha sortit, desfés-lo i torna a sortejar. Les participacions no es toquen.</p>
 </div>
 
 <% if (draws.length) { %>
 <table class="llista">
-  <thead><tr><th>Quan</th><th>Tipus</th><th>Dia</th><th>Guanyador/a</th><th>Participacions del sorteig</th><th></th></tr></thead>
+  <thead><tr><th>Quan</th><th>Tipus</th><th>Dia</th><th>Guanyador/a</th><th>Participacions del sorteig</th><th>Estat</th><th></th></tr></thead>
   <tbody>
     <% for (const dr of draws) { %>
       <tr>
@@ -36,10 +36,17 @@
         <td><%= dr.day || '—' %></td>
         <td><strong><%= dr.guanyador || '(compte esborrat)' %></strong><% if (dr.guanyador_email) { %> · <%= dr.guanyador_email %><% } %></td>
         <td><%= dr.entries_count %></td>
+        <td><%= dr.publicat ? '✅ Publicat' : '⏳ Pendent' %></td>
         <td>
+          <% if (!dr.publicat) { %>
+          <form class="enlinia" action="/admin/advent/sorteig-publica" method="post" onsubmit="return confirm('Publicar aquest guanyador? A partir d\'ara serà visible a /calendari.')">
+            <input type="hidden" name="id" value="<%= dr.id %>">
+            <button class="boto menut" type="submit">Publica</button>
+          </form>
+          <% } %>
           <form class="enlinia" action="/admin/advent/sorteig-desfer" method="post" onsubmit="return confirm('Desfer aquest sorteig? El guanyador deixarà de constar i podràs tornar-lo a fer.')">
             <input type="hidden" name="id" value="<%= dr.id %>">
-            <button class="boto menut" type="submit">Desfés</button>
+            <button class="boto menut" type="submit"><%= dr.publicat ? 'Desfés' : 'Descarta' %></button>
           </form>
         </td>
       </tr>

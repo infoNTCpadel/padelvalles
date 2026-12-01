@@ -607,6 +607,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_advent_draws_dia ON advent_draws(scope, da
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_refcode ON users(referral_code) WHERE referral_code IS NOT NULL AND referral_code <> '';
 `);
 
+// 2026-12-01: els sorteigs queden pendents de publicar (publicat 0/1);
+// els ja fets abans d'aquest canvi segueixen publicats (DEFAULT 1).
+{
+  const cols = db.prepare('PRAGMA table_info(advent_draws)').all();
+  if (!cols.some(c => c.name === 'publicat')) db.exec(`ALTER TABLE advent_draws ADD COLUMN publicat INTEGER NOT NULL DEFAULT 1`);
+}
+
 // Llavors dels 24 dies: premis provisionals, editables des de l'admin.
 // El dia 12 és el premi especial de meitat de calendari; el 24, el gran premi
 // final (secret a la comunicació: només se n'anuncia el valor, 180 €).

@@ -111,24 +111,26 @@ export function ranquing(limit = 10) {
     GROUP BY e.user_id ORDER BY pts DESC, MIN(e.id) ASC LIMIT ?`).all(limit);
 }
 
-// Sorteig diari: un guanyador entre qui ha obert la casella d'aquell dia
+// Sorteig diari: un guanyador entre qui ha obert la casella d'aquell dia.
+// Queda PENDENT de publicar: no és públic fins que l'admin el publiqui.
 export function sorteigDiari(dia) {
   const d = parseInt(dia, 10);
   if (!Number.isInteger(d) || d < 1 || d > 24) return { error: 'Dia no vàlid.' };
   const ja = db.prepare(`SELECT id FROM advent_draws WHERE scope = 'daily' AND day = ?`).get(d);
-  if (ja) return { error: `El dia ${d} ja té guanyador.` };
+  if (ja) return { error: `El dia ${d} ja té un sorteig. Publica'l o desfés-lo per tornar-lo a fer.` };
   const oberts = db.prepare('SELECT user_id FROM advent_opens WHERE day = ?').all(d);
   if (!oberts.length) return { error: `El dia ${d} encara no té cap obertura.` };
   const guanyador = oberts[crypto.randomInt(oberts.length)].user_id;
-  db.prepare(`INSERT INTO advent_draws (scope, day, winner_user_id, entries_count) VALUES ('daily', ?, ?, ?)`)
+  db.prepare(`INSERT INTO advent_draws (scope, day, winner_user_id, entries_count, publicat) VALUES ('daily', ?, ?, ?, 0)`)
     .run(d, guanyador, oberts.length);
   return { ok: true, winner: guanyador, entries: oberts.length };
 }
 
-// Gran sorteig final: ponderat per participacions (totes les entrades compten)
+// Gran sorteig final: ponderat per participacions (totes les entrades compten).
+// També queda PENDENT de publicar fins que l'admin el publiqui.
 export function sorteigFinal() {
   const ja = db.prepare(`SELECT id FROM advent_draws WHERE scope = 'final'`).get();
-  if (ja) return { error: 'El sorteig final ja s’ha fet.' };
+  if (ja) return { error: 'El sorteig final ja s’ha fet. Publica’l o desfés-lo per tornar-lo a fer.' };
   const files = db.prepare(`SELECT user_id, SUM(points) AS pts FROM advent_entries GROUP BY user_id`).all();
   const total = files.reduce((s, f) => s + f.pts, 0);
   if (!total) return { error: 'Encara no hi ha cap participació.' };
@@ -138,7 +140,16 @@ export function sorteigFinal() {
     if (tiquet < f.pts) { guanyador = f.user_id; break; }
     tiquet -= f.pts;
   }
-  db.prepare(`INSERT INTO advent_draws (scope, day, winner_user_id, entries_count) VALUES ('final', NULL, ?, ?)`)
+  db.prepare(`INSERT INTO advent_draws (scope, day, winner_user_id, entries_count, publicat) VALUES ('final', NULL, ?, ?, 0)`)
     .run(guanyador, total);
   return { ok: true, winner: guanyador, entries: total };
+}
+
+// Publica un sorteig pendent: a partir d'aquí el guanyador és públic.
+export function publicaSorteig(id) {
+  const dr = db.prepare('SELECT id, publicat FROM advent_draws WHERE id = ?').get(id);
+  if (!dr) return { error: 'Sorteig no trobat.' };
+  if (dr.publicat) return { error: 'Aquest sorteig ja està publicat.' };
+  db.prepare('UPDATE advent_draws SET publicat = 1 WHERE id = ?').run(id);
+  return { ok: true };
 }
