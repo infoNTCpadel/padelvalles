@@ -324,6 +324,20 @@ export function sendRecordatoriAdvent(email, nom, dia, jaComencat) {
   });
 }
 
+// Purga de comptes: avís 5 dies abans d'esborrar un compte sense verificar.
+// El token és un enllaç de verificació nou (mateix patró que reenvia-verificació).
+export function sendAvisPurga(email, nom, token) {
+  const url = verificationUrl(token);
+  return envia({
+    to: email, name: nom, tag: 'avís purga',
+    subject: `Verifica el teu compte de PadelVallès o s'esborrarà en 5 dies`,
+    html: `<p>Hola ${esc(nom)},</p>
+      <p>Et vas registrar a <strong>PadelVallès</strong> però encara no has verificat el teu email. Si no el verifiques, el teu compte s'esborrarà automàticament d'aquí a <strong>5 dies</strong>.</p>
+      <p><a href="${url}">Verifica el teu compte ara</a></p>
+      <p>Si ja l'has verificat, ignora aquest missatge.</p>`,
+  });
+}
+
 export function sendParellaAfegidaClub(email, nom, torneigNom, categoria, enEspera) {
   return envia({
     to: email, name: nom, tag: 'alta manual',

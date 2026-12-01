@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import multer from 'multer';
-import db from '../db.js';
+import db, { esborraUsuari } from '../db.js';
 import { requireRole } from '../middleware.js';
 import { sorteigDiari, sorteigFinal, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
 import { COMARQUES } from '../brand.js';
@@ -361,7 +361,17 @@ r.get('/usuaris', (req, res) => {
   const filtre = req.query.f === 'no-verificats' ? 'WHERE email_verified = 0' : '';
   const usuaris = db.prepare(`SELECT id, name, email, role, email_verified, created_at, instagram FROM users ${filtre} ORDER BY created_at DESC LIMIT 200`).all();
   const totalNoVerificats = db.prepare('SELECT COUNT(*) n FROM users WHERE email_verified = 0').get().n;
-  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null });
+  // Comptes a punt de ser esborrats per la purga (sense verificar, 25 dies o més,
+  // sense protecció de l'Advent): per verificar-los manualment abans que caiguin.
+  const properaPurga = db.prepare(`
+    SELECT u.id, u.name, u.email, u.created_at, date(u.created_at, '+30 days') AS data_purga, u.avis_purga_at
+    FROM users u
+    WHERE u.email_verified = 0 AND u.created_at < datetime('now', '-25 days')
+      AND NOT EXISTS (SELECT 1 FROM advent_opens o WHERE o.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM advent_entries e WHERE e.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM advent_draws d WHERE d.winner_user_id = u.id)
+    ORDER BY u.created_at ASC LIMIT 100`).all();
+  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, properaPurga, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null });
 });
 
 // Esborrar un compte NO verificat (neteja d'emails erronis o spam; la FK fa cascada)
@@ -370,7 +380,7 @@ r.post('/usuaris/:id/elimina', (req, res) => {
   if (!u || u.email_verified || u.role === 'admin' || u.id === req.session.user.id) {
     return res.redirect('/admin/usuaris?f=no-verificats');
   }
-  db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
+  esborraUsuari(u.id);
   res.redirect('/admin/usuaris?f=no-verificats&esborrat=1');
 });
 

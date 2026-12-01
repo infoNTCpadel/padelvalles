@@ -5,11 +5,12 @@
 // - Millora 2: resum diari d'inscripcions per email als clubs.
 // - Millora 3: recordatori als "m'interessa" 3 dies abans del tancament.
 
-import db from '../db.js';
+import crypto from 'node:crypto';
+import db, { esborraUsuari } from '../db.js';
 import { inscripcioOberta, inscripcioDe } from './inscripcions.js';
 import { fmtDataCurta } from '../poster.js';
 import { fmtDeadline } from '../brand.js';
-import { sendResumDiariClub, sendRecordatoriTancament, sendRecordatoriAdvent } from '../mail.js';
+import { sendResumDiariClub, sendRecordatoriTancament, sendRecordatoriAdvent, sendAvisPurga } from '../mail.js';
 import { estatCalendari } from './advent.js';
 
 const HORA_EXECUCIO = 8; // Europe/Madrid
@@ -135,6 +136,7 @@ async function tascaDiaria() {
   await resumDiariClubs();
   await recordatorisTancament();
   await recordatorisAdvent();
+  await avisPurga();
   purgaNoVerificats();
 }
 
@@ -177,13 +179,59 @@ async function recordatorisAdvent() {
   }
 }
 
+// --- Purga de comptes sense verificar: avís el dia 25 i esborrat el dia 30 ---
+// Protegits (no s'esborren mai per aquesta regla): participants de l'Advent
+// (han obert alguna casella o tenen participacions) i guanyadors d'algun sorteig.
+// La purga existeix per netejar emails erronis o spam; qui ha jugat és una
+// persona real i no es toca.
+const PROTEGITS_PURGA = `
+  NOT EXISTS (SELECT 1 FROM advent_opens o WHERE o.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM advent_entries e WHERE e.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM advent_draws d WHERE d.winner_user_id = u.id)`;
+
+// Avís 5 dies abans d'esborrar: només una vegada (avis_purga_at). Inclou un
+// enllaç de verificació nou, com el de reenvia-verificació.
+async function avisPurga() {
+  const pendents = db.prepare(`
+    SELECT u.id, u.name, u.email FROM users u
+    WHERE u.email_verified = 0 AND (u.avis_purga_at IS NULL OR u.avis_purga_at = '')
+      AND u.created_at < datetime('now', '-25 days')
+      AND u.created_at >= datetime('now', '-30 days')
+      AND ${PROTEGITS_PURGA}`).all();
+  let n = 0;
+  for (const u of pendents) {
+    const token = crypto.randomBytes(24).toString('hex');
+    db.prepare('DELETE FROM email_tokens WHERE user_id = ?').run(u.id);
+    db.prepare('INSERT INTO email_tokens (user_id, token) VALUES (?, ?)').run(u.id, token);
+    await sendAvisPurga(u.email, u.name, token);
+    db.prepare(`UPDATE users SET avis_purga_at = datetime('now') WHERE id = ?`).run(u.id);
+    n++;
+  }
+  if (n) console.log(`[programador] avís de purga: ${n} avisos`);
+}
+
 // Purga de comptes que no han verificat l'email en 30 dies (emails erronis o spam).
-// Les claus foranes amb ON DELETE CASCADE netegen les files dependents.
+// Per usuari i en transacció: abans de borrar, es posen a NULL les referències
+// sense ON DELETE (referits, creador de torneig, actor del moderació) perquè el
+// borrat no falli en bloc per les claus foranes. Un usuari que falla no atura
+// la purga dels altres, i la tasca diària sempre es marca com a feta.
 function purgaNoVerificats() {
-  const res = db.prepare(
-    `DELETE FROM users WHERE email_verified = 0 AND created_at < datetime('now', '-30 days')`
-  ).run();
-  if (res.changes) console.log(`[programador] purga de no verificats: ${res.changes} comptes esborrats`);
+  const candidats = db.prepare(`
+    SELECT u.id, u.name, u.email FROM users u
+    WHERE u.email_verified = 0 AND u.created_at < datetime('now', '-30 days')
+      AND ${PROTEGITS_PURGA}`).all();
+  let esborrats = 0, errors = 0;
+  for (const u of candidats) {
+    try {
+      esborraUsuari(u.id);
+      esborrats++;
+    } catch (e) {
+      errors++;
+      console.error(`[programador] purga: no s'ha pogut esborrar ${u.email}:`, e.message);
+    }
+  }
+  if (esborrats) console.log(`[programador] purga de no verificats: ${esborrats} comptes esborrats`);
+  if (errors) console.log(`[programador] purga de no verificats: ${errors} errors (vegeu el log)`);
 }
 
 export function arrencaProgramador() {

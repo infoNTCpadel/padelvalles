@@ -386,6 +386,7 @@ for (const [taula, columna, def] of [
   ['users', 'referral_code', `TEXT DEFAULT ''`],
   ['users', 'referred_by_id', `INTEGER REFERENCES users(id)`],
   ['users', 'instagram', `TEXT DEFAULT ''`],
+  ['users', 'avis_purga_at', `TEXT DEFAULT ''`],
 ]) {
   const cols = db.prepare(`PRAGMA table_info(${taula})`).all();
   if (!cols.some(c => c.name === columna)) db.exec(`ALTER TABLE ${taula} ADD COLUMN ${columna} ${def}`);
@@ -660,6 +661,18 @@ actualitzaPremisAdvent20261114(db);
       upd.run(codi, u.id);
     }
   }
+}
+
+// Esborra un usuari posant a NULL abans les referències sense ON DELETE
+// (referits, creador de torneig, actor del moderació): sense això, el borrat
+// falla per les claus foranes. La resta de dependents cauen en cascada.
+export function esborraUsuari(id) {
+  transaccio(() => {
+    db.prepare('UPDATE users SET referred_by_id = NULL WHERE referred_by_id = ?').run(id);
+    db.prepare('UPDATE tournaments SET created_by = NULL WHERE created_by = ?').run(id);
+    db.prepare('UPDATE moderation_log SET actor_id = NULL WHERE actor_id = ?').run(id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  });
 }
 
 // Transacció: tot o res. Si alguna ordre falla, es desfà tot el bloc.
