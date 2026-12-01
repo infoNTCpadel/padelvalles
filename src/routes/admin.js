@@ -492,13 +492,14 @@ r.get('/advent', (req, res) => {
     SELECT u.name, SUM(e.points) pts FROM advent_entries e JOIN users u ON u.id = e.user_id
     GROUP BY e.user_id ORDER BY pts DESC LIMIT 10`).all();
   // Llistat complet de participacions: tots els participants amb desglossament
-  // per origen (obrir / quiz / referits / ratxa), caselles obertes i Instagram.
+  // per origen (obrir / quiz / referits / instagram / ratxa), caselles obertes i Instagram.
   const tots = db.prepare(`
     SELECT u.id, u.name, u.email, u.instagram, u.email_verified,
       COALESCE(SUM(e.points), 0) AS pts,
       COALESCE(SUM(CASE WHEN e.source = 'open' THEN e.points ELSE 0 END), 0) AS pts_obrir,
       COALESCE(SUM(CASE WHEN e.source = 'quiz' THEN e.points ELSE 0 END), 0) AS pts_quiz,
       COALESCE(SUM(CASE WHEN e.source = 'referral' THEN e.points ELSE 0 END), 0) AS pts_referit,
+      COALESCE(SUM(CASE WHEN e.source LIKE 'instagram%' THEN e.points ELSE 0 END), 0) AS pts_instagram,
       COALESCE(SUM(CASE WHEN e.source = 'bonus' THEN e.points ELSE 0 END), 0) AS pts_ratxa,
       (SELECT COUNT(*) FROM advent_opens o WHERE o.user_id = u.id) AS caselles
     FROM users u LEFT JOIN advent_entries e ON e.user_id = u.id
@@ -516,7 +517,7 @@ r.get('/advent', (req, res) => {
 
 // CSV amb totes les participacions de l'Advent (mateixes dades de la taula)
 r.get('/advent/participacions.csv', (req, res) => {
-  const files = ['nom;email;instagram;verificat;total;obrir;quiz;referits;ratxa;caselles'];
+  const files = ['nom;email;instagram;verificat;total;obrir;quiz;referits;punts_instagram;ratxa;caselles'];
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const tots = db.prepare(`
     SELECT u.name, u.email, u.instagram, u.email_verified,
@@ -524,6 +525,7 @@ r.get('/advent/participacions.csv', (req, res) => {
       COALESCE(SUM(CASE WHEN e.source = 'open' THEN e.points ELSE 0 END), 0) AS pts_obrir,
       COALESCE(SUM(CASE WHEN e.source = 'quiz' THEN e.points ELSE 0 END), 0) AS pts_quiz,
       COALESCE(SUM(CASE WHEN e.source = 'referral' THEN e.points ELSE 0 END), 0) AS pts_referit,
+      COALESCE(SUM(CASE WHEN e.source LIKE 'instagram%' THEN e.points ELSE 0 END), 0) AS pts_instagram,
       COALESCE(SUM(CASE WHEN e.source = 'bonus' THEN e.points ELSE 0 END), 0) AS pts_ratxa,
       (SELECT COUNT(*) FROM advent_opens o WHERE o.user_id = u.id) AS caselles
     FROM users u LEFT JOIN advent_entries e ON e.user_id = u.id
@@ -531,7 +533,7 @@ r.get('/advent/participacions.csv', (req, res) => {
     ORDER BY pts DESC, u.name ASC`).all();
   for (const t of tots) {
     files.push([q(t.name), q(t.email), q(t.instagram || ''), q(t.email_verified ? 'sí' : 'no'),
-      q(t.pts), q(t.pts_obrir), q(t.pts_quiz), q(t.pts_referit), q(t.pts_ratxa), q(t.caselles)].join(';'));
+      q(t.pts), q(t.pts_obrir), q(t.pts_quiz), q(t.pts_referit), q(t.pts_instagram), q(t.pts_ratxa), q(t.caselles)].join(';'));
   }
   res.type('text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="advent-participacions.csv"');

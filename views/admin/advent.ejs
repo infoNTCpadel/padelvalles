@@ -87,12 +87,12 @@
 <p class="meta">Tots els participants amb el desglossament per origen. <a href="/admin/advent/participacions.csv">Descarrega CSV</a></p>
 <% if (!tots.length) { %><p>Cap participació encara.</p><% } else { %>
 <table class="llista">
-  <thead><tr><th>Usuari</th><th>Email</th><th>Instagram</th><th>Total</th><th>Obrir</th><th>Quiz</th><th>Referits</th><th>Ratxa</th><th>Caselles</th><th>Verificat</th></tr></thead>
+  <thead><tr><th>Usuari</th><th>Email</th><th>@</th><th>Total</th><th>Obrir</th><th>Quiz</th><th>Referits</th><th>Instagram</th><th>Ratxa</th><th>Caselles</th><th>Verificat</th></tr></thead>
   <tbody><% for (const t of tots) { %><tr>
     <td><%= t.name %></td><td><%= t.email %></td>
     <td><%= t.instagram ? '@' + t.instagram : '—' %></td>
     <td><strong><%= t.pts %></strong></td>
-    <td><%= t.pts_obrir %></td><td><%= t.pts_quiz %></td><td><%= t.pts_referit %></td><td><%= t.pts_ratxa %></td>
+    <td><%= t.pts_obrir %></td><td><%= t.pts_quiz %></td><td><%= t.pts_referit %></td><td><%= t.pts_instagram %></td><td><%= t.pts_ratxa %></td>
     <td><%= t.caselles %> / 24</td>
     <td><%= t.email_verified ? 'Sí' : 'No' %></td>
   </tr><% } %></tbody>
