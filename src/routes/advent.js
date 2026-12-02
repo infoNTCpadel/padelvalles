@@ -81,7 +81,7 @@ r.get('/calendari', (req, res) => {
     titol: "Calendari d'Advent", noindex: true,
     est, dies, guanyadors, finalDraw: finalDraw || null,
     meu, diaAvui, diaAvuiDesc, quizOpcions, obertAvui,
-    ranking: ranquing(10),
+    ranking: ranquing(1000),
     valorGranPremi: VALOR_GRAN_PREMI, maxReferits: MAX_REFERITS,
     obert: req.query.obert ? parseInt(req.query.obert, 10) : null,
   });

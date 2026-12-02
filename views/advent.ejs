@@ -19,8 +19,9 @@
   <span class="etiqueta">🧠 +1 si encertes el quiz del dia</span>
   <span class="etiqueta">👥 +2 per cada amic que es registri i es verifiqui (fins a <%= maxReferits %>)</span>
   <span class="etiqueta">🔥 +2 per cada ratxa de 7 dies seguits</span>
+  <span class="etiqueta">📸 +1 per comentar la publicació del dia a Instagram i +1 per donar-hi «m'agrada»</span>
 </div>
-<p class="meta">Cada dia sortegem el regal entre qui ha obert la casella aquell dia. I el dia 24, totes les participacions acumulades entren al gran sorteig final. Consulta les <a href="/calendari/bases">bases legals</a>.</p>
+<p class="meta">Cada dia sortegem el regal entre qui ha obert la casella aquell dia. I el dia 24, totes les participacions acumulades entren al gran sorteig final. Perquè et sumin els +1 d'Instagram, cal tenir el teu usuari d'Instagram (@) desat al teu compte de PadelVallès. Consulta les <a href="/calendari/bases">bases legals</a>.</p>
 
 <% if (meu) { %>
 <h2 class="seccio">La teva participació</h2>
@@ -146,10 +147,20 @@ function pvCopiaReferit() {
   <thead><tr><th>#</th><th>Jugador/a</th><th>Participacions</th></tr></thead>
   <tbody>
     <% ranking.forEach(function (x, i) { %>
-      <tr><td class="pos"><%= i + 1 %></td><td><%= x.name %></td><td><strong><%= x.pts %></strong></td></tr>
+      <tr<% if (i >= 10) { %> class="ranquing-extra" hidden<% } %>><td class="pos"><%= i + 1 %></td><td><%= x.name %></td><td><strong><%= x.pts %></strong></td></tr>
     <% }); %>
   </tbody>
 </table>
+<% if (ranking.length > 10) { %>
+<p style="margin:.6rem 0 0"><button class="boto menut" type="button" id="ranquing-mes">Mostra'n més (<%= ranking.length - 10 %> participants més)</button></p>
+<script>
+document.getElementById('ranquing-mes').addEventListener('click', function () {
+  var mostrar = document.querySelectorAll('.ranquing-extra[hidden]').length > 0;
+  document.querySelectorAll('.ranquing-extra').forEach(function (tr) { tr.hidden = !mostrar; });
+  this.textContent = mostrar ? "Mostra'n menys" : "Mostra'n més (<%= ranking.length - 10 %> participants més)";
+});
+</script>
+<% } %>
 <% } %>
 
 <p class="meta">Promoció gratuïta de PadelVallès (NOTECOMPLIQUES, SL), de l'1 al 24 de desembre de 2026. Consulta les <a href="/calendari/bases">bases legals del Calendari d'Advent</a>.</p>
