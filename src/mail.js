@@ -165,7 +165,7 @@ function esc(s) { return String(s || '').replace(/</g, '&lt;'); }
 async function envia({ to, name, subject, tag, html }) {
   if (!BREVO_API_KEY) {
     console.log(`[${tag}] ${to}: ${subject}`);
-    return;
+    return false;
   }
   try {
     const r = await fetch(`${BREVO_API_BASE}/v3/smtp/email`, {
@@ -178,9 +178,14 @@ async function envia({ to, name, subject, tag, html }) {
         htmlContent: html,
       }),
     });
-    if (!r.ok) console.error('[brevo] no s’ha pogut enviar:', r.status, await r.text());
+    if (!r.ok) {
+      console.error('[brevo] no s’ha pogut enviar:', r.status, await r.text());
+      return false;
+    }
+    return true;
   } catch (e) {
     console.error('[brevo] error de connexió:', e.message);
+    return false;
   }
 }
 
@@ -322,6 +327,47 @@ export function sendRecordatoriAdvent(email, nom, dia, jaComencat) {
       <p>El Calendari d'Advent de PadelVallès ja està en marxa i encara no has obert cap casella. Cada dia hi ha un regal de pàdel en joc i un gran premi final el dia 24.</p>
       <p><a href="${APP_URL}/calendari">Obre la teva primera casella</a></p>`,
   });
+}
+
+// Gran sorteig final de l'Advent: correu personal amb el tram de números.
+// El contingut es genera a part perquè l'admin el pugui previsualitzar sense
+// enviar-lo; l'enviament real només es fa des de l'acció protegida de l'admin.
+export function contingutCorreuTramAdvent({ nom, participacions, tramInici, tramFinal, codi }) {
+  const inici = String(tramInici).padStart(5, '0');
+  const final = String(tramFinal).padStart(5, '0');
+  return {
+    subject: '🎄 Els teus números per al gran premi final',
+    html: `<p>Hola ${esc(nom)},</p>
+      <p>Ja tenim tancades les participacions del Calendari d'Advent. Has acumulat <strong>${esc(participacions)} participacions</strong> i el teu tram per al gran sorteig final és:</p>
+      <p style="font-size:1.35rem"><strong>${inici}–${final}</strong></p>
+      <p>El teu codi personal a la llista pública és <strong>${esc(codi)}</strong>.</p>
+      <p>El dilluns 28 de desembre, a partir de les 21:25, prendrem com a referència el número del Cupó Diari de l'ONCE. Si el número queda dins del teu tram, guanyes el gran premi.</p>
+      <p>Pots consultar la llista completa a <a href="${APP_URL}/calendari/sorteig-final">${APP_URL}/calendari/sorteig-final</a>.</p>
+      <p>Molta sort! 🎾</p>`,
+  };
+}
+
+export function sendCorreuTramAdvent(email, dades) {
+  const contingut = contingutCorreuTramAdvent(dades);
+  return envia({ to: email, name: dades.nom, tag: 'tram sorteig final advent', ...contingut });
+}
+
+export function contingutRecordatoriSorteigFinalAdvent({ nom, tramInici, tramFinal, codi }) {
+  const inici = String(tramInici).padStart(5, '0');
+  const final = String(tramFinal).padStart(5, '0');
+  return {
+    subject: '🎄 Avui es decideix el gran premi final de l’Advent',
+    html: `<p>Hola ${esc(nom)},</p>
+      <p>Avui, 28 de desembre, a partir de les 21:25 prendrem com a referència el número del Cupó Diari de l'ONCE per determinar el guanyador del gran premi final del Calendari d'Advent.</p>
+      <p>El teu tram és <strong>${inici}–${final}</strong> i el teu codi personal és <strong>${esc(codi)}</strong>.</p>
+      <p>Pots comprovar la llista i el resultat a <a href="${APP_URL}/calendari/sorteig-final">${APP_URL}/calendari/sorteig-final</a>.</p>
+      <p>Molta sort! 🎾</p>`,
+  };
+}
+
+export function sendRecordatoriSorteigFinalAdvent(email, dades) {
+  const contingut = contingutRecordatoriSorteigFinalAdvent(dades);
+  return envia({ to: email, name: dades.nom, tag: 'recordatori sorteig final advent', ...contingut });
 }
 
 // Purga de comptes: avís 5 dies abans d'esborrar un compte sense verificar.

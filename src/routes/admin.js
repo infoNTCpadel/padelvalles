@@ -3,10 +3,20 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import db, { esborraUsuari } from '../db.js';
 import { requireRole } from '../middleware.js';
-import { sorteigDiari, sorteigFinal, publicaSorteig, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
+import { sorteigDiari, publicaSorteig, abonaReferit, afegeixParticipacio } from '../lib/advent.js';
+import {
+  congelaLlistaFinal, llistaFinalPublicada, versionsLlistaFinal, resultatsFinals,
+  registraResultatOnce, actualitzaReclamacio, destinatarisCorreuFinal,
+  correusFinalsEnviats, registraCorreuFinalEnviat,
+} from '../lib/advent-final.js';
 import { COMARQUES } from '../brand.js';
 import { dirPujades } from './club.js';
-import { sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, sincronitzaContacteBrevo, asseguraAtributButlleti, llistaSegmentsBrevo } from '../mail.js';
+import {
+  sendClaimResolta, sendOrganitzadorResolt, sendVerificationEmail, sincronitzaContacteBrevo,
+  asseguraAtributButlleti, llistaSegmentsBrevo, contingutCorreuTramAdvent,
+  contingutRecordatoriSorteigFinalAdvent, sendCorreuTramAdvent,
+  sendRecordatoriSorteigFinalAdvent,
+} from '../mail.js';
 
 const r = Router();
 r.use(requireRole('admin'));
@@ -509,8 +519,18 @@ r.get('/advent', (req, res) => {
     SELECT d.*, u.name AS guanyador, u.email AS guanyador_email
     FROM advent_draws d LEFT JOIN users u ON u.id = d.winner_user_id
     ORDER BY d.created_at DESC`).all();
+  const llistaFinal = llistaFinalPublicada();
+  const destinatarisFinal = destinatarisCorreuFinal(llistaFinal);
+  const correusTramEnviats = correusFinalsEnviats(llistaFinal?.id, 'tram');
+  const correusRecordatoriEnviats = correusFinalsEnviats(llistaFinal?.id, 'recordatori');
   res.render('admin/advent', {
     titol: "Calendari d'Advent", dies, obertsPerDia, stats, topReferidors, ranking, tots, draws,
+    llistaFinal,
+    versionsFinal: versionsLlistaFinal(),
+    resultatsFinal: resultatsFinals(llistaFinal?.id),
+    destinatarisFinal: destinatarisFinal.length,
+    correusTramEnviats: destinatarisFinal.filter(d => correusTramEnviats.has(d.email.toLowerCase())).length,
+    correusRecordatoriEnviats: destinatarisFinal.filter(d => correusRecordatoriEnviats.has(d.email.toLowerCase())).length,
     fet: req.query.fet || null, error: req.query.error || null,
   });
 });
@@ -570,11 +590,111 @@ r.post('/advent/sorteig-diari', (req, res) => {
   res.redirect('/admin/advent?fet=sorteig' + day);
 });
 
+// L'antic sorteig final aleatori queda substituït pel sistema ONCE aprovat.
 r.post('/advent/sorteig-final', (req, res) => {
-  const resultat = sorteigFinal();
+  return res.redirect('/admin/advent?error=' + encodeURIComponent('El gran sorteig final ara es determina amb el número de l’ONCE i els trams publicats.'));
+});
+
+// Congela les participacions i publica una nova versió de trams 00000–99999.
+r.post('/advent/final/congela', (req, res) => {
+  const resultat = congelaLlistaFinal(req.session.user.id);
   if (resultat.error) return res.redirect('/admin/advent?error=' + encodeURIComponent(resultat.error));
-  log(req.session.user.id, 'advent_sorteig_final', 'advent', 24, 'guanyador uid=' + resultat.winner);
-  res.redirect('/admin/advent?fet=sorteigfinal');
+  log(req.session.user.id, 'advent_final_congelat', 'advent_final_list', resultat.listId,
+    `versio=${resultat.version} participacions=${resultat.total} participants=${resultat.participants} sha256=${resultat.csvSha256}`);
+  res.redirect('/admin/advent?fet=' + encodeURIComponent(`Llista final v${resultat.version} publicada`));
+});
+
+// Vista prèvia dels correus personals. Aquesta ruta mai no envia res.
+r.get('/advent/final/correus', (req, res) => {
+  const tipus = req.query.tipus === 'recordatori' ? 'recordatori' : 'tram';
+  const llista = llistaFinalPublicada();
+  const destinataris = destinatarisCorreuFinal(llista);
+  const enviats = correusFinalsEnviats(llista?.id, tipus);
+  const pendents = destinataris.filter(d => !enviats.has(d.email.toLowerCase()));
+  const exemple = destinataris[0] || null;
+  const dadesExemple = exemple ? {
+    nom: exemple.name,
+    participacions: exemple.entries,
+    tramInici: exemple.range_start,
+    tramFinal: exemple.range_end,
+    codi: exemple.participant_code,
+  } : null;
+  const contingut = dadesExemple
+    ? (tipus === 'recordatori'
+      ? contingutRecordatoriSorteigFinalAdvent(dadesExemple)
+      : contingutCorreuTramAdvent(dadesExemple))
+    : null;
+  res.render('admin/advent-final-correus', {
+    titol: 'Correus del gran sorteig final', tipus, llista,
+    totalDestinataris: destinataris.length,
+    jaEnviats: destinataris.length - pendents.length,
+    pendents: pendents.length,
+    exemple, contingut,
+    fet: req.query.fet || null, error: req.query.error || null,
+  });
+});
+
+// Enviament real, només amb confirmació escrita i idempotent per versió,
+// email i tipus. Els ja enviats se salten.
+r.post('/advent/final/correus/envia', async (req, res) => {
+  const tipus = req.body.tipus === 'recordatori' ? 'recordatori' : 'tram';
+  const torna = (clau, missatge) => res.redirect(
+    `/admin/advent/final/correus?tipus=${tipus}&${clau}=${encodeURIComponent(missatge)}`);
+  if (String(req.body.confirmacio || '').trim() !== 'ENVIA') {
+    return torna('error', 'Cal escriure ENVIA per confirmar l’enviament.');
+  }
+  const llista = llistaFinalPublicada();
+  if (!llista) return torna('error', 'Primer cal congelar i publicar la llista de trams.');
+  const enviats = correusFinalsEnviats(llista.id, tipus);
+  const pendents = destinatarisCorreuFinal(llista)
+    .filter(d => !enviats.has(d.email.toLowerCase()));
+  let enviatsAra = 0;
+  let fallats = 0;
+  for (const d of pendents) {
+    const dades = {
+      nom: d.name,
+      participacions: d.entries,
+      tramInici: d.range_start,
+      tramFinal: d.range_end,
+      codi: d.participant_code,
+    };
+    const ok = tipus === 'recordatori'
+      ? await sendRecordatoriSorteigFinalAdvent(d.email, dades)
+      : await sendCorreuTramAdvent(d.email, dades);
+    if (ok) {
+      registraCorreuFinalEnviat({ listId: llista.id, userId: d.user_id, email: d.email, kind: tipus });
+      enviatsAra++;
+    } else {
+      fallats++;
+    }
+  }
+  log(req.session.user.id, 'advent_final_correus', 'advent_final_list', llista.id,
+    `tipus=${tipus} enviats=${enviatsAra} fallats=${fallats}`);
+  return torna(fallats ? 'error' : 'fet',
+    `Correus ${tipus}: ${enviatsAra} enviats, ${fallats} fallats o sense servei de correu configurat.`);
+});
+
+// Registra el número oficial de l'ONCE i determina/publica el guanyador.
+r.post('/advent/final/resultat', (req, res) => {
+  const resultat = registraResultatOnce({
+    onceDate: req.body.once_date,
+    onceNumber: req.body.once_number,
+    createdBy: req.session.user.id,
+  });
+  if (resultat.error) return res.redirect('/admin/advent?error=' + encodeURIComponent(resultat.error));
+  log(req.session.user.id, 'advent_final_resultat_once', 'advent_final_result', resultat.resultat.id,
+    `data=${resultat.resultat.once_date} numero=${resultat.resultat.once_number} guanyador=${resultat.resultat.winner_display_name}`);
+  res.redirect('/admin/advent?fet=' + encodeURIComponent(
+    `Resultat ONCE registrat: ${resultat.resultat.once_number} · ${resultat.resultat.winner_display_name}`));
+});
+
+r.post('/advent/final/reclamacio', (req, res) => {
+  const id = parseInt(req.body.id, 10);
+  const resultat = actualitzaReclamacio(id, String(req.body.claim_status || ''), req.body.claim_deadline);
+  if (resultat.error) return res.redirect('/admin/advent?error=' + encodeURIComponent(resultat.error));
+  log(req.session.user.id, 'advent_final_reclamacio', 'advent_final_result', id,
+    `estat=${resultat.resultat.claim_status}`);
+  res.redirect('/admin/advent?fet=' + encodeURIComponent('Estat de reclamació actualitzat'));
 });
 
 // Publica un sorteig pendent: el guanyador passa a ser públic a /calendari.

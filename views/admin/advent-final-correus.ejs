@@ -1,0 +1,41 @@
+<h1>✉️ Correus del gran sorteig final</h1>
+<p><a href="/admin/advent">← Torna al Calendari d'Advent</a></p>
+
+<% if (fet) { %><div class="exit">Fet: <%= fet %></div><% } %>
+<% if (error) { %><div class="error"><%= error %></div><% } %>
+
+<p>
+  <a class="boto menut <%= tipus === 'tram' ? '' : 'secundari' %>" href="/admin/advent/final/correus?tipus=tram">Correu amb el tram</a>
+  <a class="boto menut <%= tipus === 'recordatori' ? '' : 'secundari' %>" href="/admin/advent/final/correus?tipus=recordatori">Recordatori del 28</a>
+</p>
+
+<% if (!llista) { %>
+  <div class="avis">Encara no hi ha cap llista de trams publicada. Primer cal congelar-la des de l'admin de l'Advent.</div>
+<% } else { %>
+  <div class="dades">
+    <p><strong>Llista publicada:</strong> versió <%= llista.version %> · <%= llista.participants_count %> participants · <%= llista.total_entries %> participacions.</p>
+    <p><strong>Destinataris:</strong> <%= totalDestinataris %> · <strong>ja enviats:</strong> <%= jaEnviats %> · <strong>pendents:</strong> <%= pendents %>.</p>
+    <p class="meta">Aquesta pàgina és només una vista prèvia. L'enviament real demana escriure ENVIA i salta automàticament els correus ja enviats per a aquesta versió.</p>
+  </div>
+
+  <% if (exemple && contingut) { %>
+    <h2 class="seccio">Vista prèvia personalitzada</h2>
+    <p class="meta">Exemple amb <%= exemple.name %> · <%= exemple.email %> · tram <%= String(exemple.range_start).padStart(5, '0') %>–<%= String(exemple.range_end).padStart(5, '0') %></p>
+    <div class="dades">
+      <p><strong>Assumpte:</strong> <%= contingut.subject %></p>
+      <hr>
+      <%- contingut.html %>
+    </div>
+  <% } %>
+
+  <h2 class="seccio">Enviar als pendents</h2>
+  <form class="formulari" action="/admin/advent/final/correus/envia" method="post" style="max-width:36rem"
+        onsubmit="return confirm('Enviar ara aquest correu als <%= pendents %> destinataris pendents?')">
+    <input type="hidden" name="tipus" value="<%= tipus %>">
+    <div class="camp">
+      <label>Escriu ENVIA per confirmar</label>
+      <input name="confirmacio" autocomplete="off" placeholder="ENVIA">
+    </div>
+    <button class="boto" type="submit" <%= pendents ? '' : 'disabled' %>>Envia als <%= pendents %> pendents</button>
+  </form>
+<% } %>

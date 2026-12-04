@@ -10,6 +10,9 @@ import {
   estatCalendari, totalParticipacions, codiReferitDe, ranquing, comprovaRatxa,
   VALOR_GRAN_PREMI, MAX_REFERITS,
 } from '../lib/advent.js';
+import {
+  llistaFinalPublicada, cercaTrams, guanyadorPerNumero, resultatsFinals, tramUsuari,
+} from '../lib/advent-final.js';
 
 const r = Router();
 
@@ -56,6 +59,7 @@ r.get('/calendari', (req, res) => {
       enllac,
       instagram,
       amics: db.prepare(`SELECT COUNT(*) n FROM advent_entries WHERE user_id = ? AND source = 'referral'`).get(uid).n,
+      tramFinal: tramUsuari(uid),
       whatsapp: 'https://wa.me/?text=' + encodeURIComponent(
         `🎄 Participa al Calendari d'Advent de PadelVallès: un regal de pàdel cada dia i un gran premi final valorat en ${VALOR_GRAN_PREMI} €. Registra't amb el meu enllaç: ${enllac}`),
     };
@@ -114,6 +118,37 @@ r.post('/calendari/obre', requireLogin, (req, res) => {
     comprovaRatxa(uid, dia);
   } catch { /* obertura duplicada per doble enviament: ja compta */ }
   res.redirect('/calendari?obert=' + dia);
+});
+
+// Gran sorteig final: explicació, llista pública de trams i comprovador.
+r.get('/calendari/sorteig-final', (req, res) => {
+  noindex(res);
+  const llista = llistaFinalPublicada();
+  const consulta = String(req.query.q || '').trim().slice(0, 80);
+  const numeroConsulta = String(req.query.numero || '').trim().slice(0, 5);
+  res.render('advent-sorteig-final', {
+    titol: 'Gran sorteig final de l’Advent', noindex: true,
+    valorGranPremi: VALOR_GRAN_PREMI,
+    llista,
+    trams: llista ? cercaTrams(llista, consulta) : [],
+    consulta,
+    numeroConsulta,
+    tramNumero: llista && numeroConsulta ? guanyadorPerNumero(numeroConsulta, llista) : null,
+    resultats: llista ? resultatsFinals(llista.id) : [],
+    meuTram: req.session.user ? tramUsuari(req.session.user.id) : null,
+  });
+});
+
+// CSV exacte de la versió publicada; la seva empremta SHA-256 es mostra a
+// la pàgina perquè qualsevol pugui verificar que la llista no ha canviat.
+r.get('/calendari/sorteig-final.csv', (req, res) => {
+  noindex(res);
+  const llista = llistaFinalPublicada();
+  if (!llista) return res.status(404).send('La llista de trams encara no està publicada.');
+  res.type('text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="advent-sorteig-final-v${llista.version}.csv"`);
+  res.set('X-CSV-SHA256', llista.csv_sha256);
+  res.send(llista.csv_text);
 });
 
 // Bases legals de la promoció (enllaçades només des de la pròpia pàgina)

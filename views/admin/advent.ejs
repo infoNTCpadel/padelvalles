@@ -19,10 +19,7 @@
     </select></label>
     <button class="boto menut" type="submit">Fes el sorteig del dia</button>
   </form>
-  <form class="enlinia" action="/admin/advent/sorteig-final" method="post" onsubmit="return confirm('Fer el GRAN sorteig final? El guanyador quedarà PENDENT de publicar: el revisaràs a l\'historial i decidiràs si el publiques o el desfàs i tornes a sortejar.')" style="margin-left:1rem">
-    <button class="boto" type="submit">⭐ Fes el gran sorteig final (dia 24)</button>
-  </form>
-  <p class="meta">El sorteig diari tria un guanyador entre qui ha obert la casella d'aquell dia. El final pondera per participacions acumulades (totes les entrades del llibre compten). El guanyador NO es publica sol: queda pendent a l'historial fins que el publiquis tu; si no t'agrada qui ha sortit, desfés-lo i torna a sortejar. Les participacions no es toquen.</p>
+  <p class="meta">El sorteig diari tria un guanyador entre qui ha obert la casella d'aquell dia i queda pendent de publicar. El gran sorteig final ja no es fa amb l'aleatori intern: es determina amb els trams publicats i el número del Cupó Diari de l'ONCE del 28 de desembre.</p>
 </div>
 
 <% if (draws.length) { %>
@@ -54,6 +51,71 @@
   </tbody>
 </table>
 <% } else { %><p>Encara no s'ha fet cap sorteig.</p><% } %>
+
+<h2 class="seccio">⭐ Gran sorteig final amb l'ONCE</h2>
+<div class="dades" style="margin-bottom:1rem">
+  <p>Les participacions es tanquen el <strong>24 de desembre a les 23:59</strong>. El <strong>26 de desembre</strong>, congela la llista per publicar els trams proporcionals 00000–99999. El <strong>28 de desembre</strong>, registra el número oficial del Cupó Diari de l'ONCE.</p>
+  <% if (llistaFinal) { %>
+    <p><strong>Llista publicada:</strong> versió <%= llistaFinal.version %> · <%= llistaFinal.participants_count %> participants · <%= llistaFinal.total_entries %> participacions.<br>
+    <a href="/calendari/sorteig-final" target="_blank" rel="noopener">Veure la llista pública</a> ·
+    <a href="/calendari/sorteig-final.csv">Descarregar CSV</a><br>
+    <span class="meta">SHA-256: <code style="word-break:break-all"><%= llistaFinal.csv_sha256 %></code></span></p>
+    <p>
+      <a class="boto menut" href="/admin/advent/final/correus?tipus=tram">Vista prèvia correu del tram</a>
+      <span class="meta"><%= correusTramEnviats %>/<%= destinatarisFinal %> enviats</span>
+      <a class="boto menut secundari" href="/admin/advent/final/correus?tipus=recordatori">Vista prèvia recordatori del 28</a>
+      <span class="meta"><%= correusRecordatoriEnviats %>/<%= destinatarisFinal %> enviats</span>
+    </p>
+  <% } else { %>
+    <p class="meta">Encara no hi ha cap llista de trams publicada.</p>
+  <% } %>
+  <form class="enlinia" action="/admin/advent/final/congela" method="post"
+        onsubmit="return confirm('Congelar les participacions actuals i publicar una nova versió de trams? La versió anterior quedarà substituïda.')">
+    <button class="boto" type="submit">Congela i publica els trams</button>
+  </form>
+  <% if (versionsFinal.length > 1) { %>
+    <p class="meta">Versions: <% versionsFinal.forEach(function (v, i) { %><%= i ? ' · ' : '' %>v<%= v.version %> (<%= v.status %>, <%= v.total_entries %> participacions)<% }); %></p>
+  <% } %>
+</div>
+
+<div class="dades" style="margin-bottom:1rem">
+  <h3 style="margin-top:0">Registrar el número de l'ONCE</h3>
+  <form class="formulari" action="/admin/advent/final/resultat" method="post" style="max-width:36rem;box-shadow:none;border:0;padding:0"
+        onsubmit="return confirm('Registrar aquest número oficial i publicar el guanyador del tram corresponent?')">
+    <div class="camp"><label>Data del Cupó Diari</label><input type="date" name="once_date" value="2026-12-28" min="2026-12-28" required></div>
+    <div class="camp"><label>Número premiat (cinc xifres)</label><input name="once_number" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="00000" required></div>
+    <button class="boto" type="submit">Registra el resultat i publica el guanyador</button>
+  </form>
+  <% if (resultatsFinal.length) { %>
+    <table class="llista">
+      <thead><tr><th>Data ONCE</th><th>Número</th><th>Guanyador/a</th><th>Tram</th><th>Reclamació</th><th></th></tr></thead>
+      <tbody>
+        <% for (const r of resultatsFinal) { %>
+          <tr>
+            <td><%= r.once_date %></td>
+            <td><strong><%= r.once_number %></strong></td>
+            <td><%= r.winner_display_name %></td>
+            <td><%= String(r.range_start).padStart(5, '0') %>–<%= String(r.range_end).padStart(5, '0') %></td>
+            <td><%= { pendent: '⏳ Pendent', reclamat: '✅ Reclamat', no_reclamat: '⌛ No reclamat', rebutjat: '❌ Rebutjat' }[r.claim_status] || r.claim_status %><br><span class="meta">límit <%= r.claim_deadline %></span></td>
+            <td>
+              <form class="enlinia" action="/admin/advent/final/reclamacio" method="post">
+                <input type="hidden" name="id" value="<%= r.id %>">
+                <select name="claim_status">
+                  <option value="pendent" <%= r.claim_status === 'pendent' ? 'selected' : '' %>>Pendent</option>
+                  <option value="reclamat" <%= r.claim_status === 'reclamat' ? 'selected' : '' %>>Reclamat</option>
+                  <option value="no_reclamat" <%= r.claim_status === 'no_reclamat' ? 'selected' : '' %>>No reclamat</option>
+                  <option value="rebutjat" <%= r.claim_status === 'rebutjat' ? 'selected' : '' %>>Rebutjat</option>
+                </select>
+                <input type="date" name="claim_deadline" value="<%= r.claim_deadline %>" title="Data límit de reclamació">
+                <button class="boto menut" type="submit">Desa</button>
+              </form>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
 
 <h2 class="seccio">Premi per interacció a Instagram</h2>
 <p class="meta">+1 participació per al gran sorteig final a cada participant que comenti o doni a m'agrada a una publicació. Enganxa els usuaris d'Instagram (un per línia, amb o sense @) i l'ID de la publicació. Només es premia qui té l'usuari d'Instagram desat al seu compte; repetir el mateix premi per a la mateixa publicació no duplica participacions.</p>

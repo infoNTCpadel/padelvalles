@@ -563,6 +563,10 @@ sembraEmailsClubs20261118(db);
 //   (source: open | quiz | referral | bonus; ref_key identifica l'origen únic:
 //   id de l'amic als referits, 'ratxa-<dia>' als bonus; índex únic = idempotència).
 // advent_draws: historial de sorteigs (diaris i final).
+// advent_final_lists/ranges: versions congelades dels trams 00000–99999
+//   per al gran sorteig final determinat pel número de l'ONCE.
+// advent_final_results: resultats ONCE registrats i estat de reclamació.
+// advent_final_email_log: idempotència dels correus de tram/recordatori.
 db.exec(`
 CREATE TABLE IF NOT EXISTS advent_days (
   day INTEGER PRIMARY KEY,
@@ -600,11 +604,61 @@ CREATE TABLE IF NOT EXISTS advent_draws (
   entries_count INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS advent_final_lists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  version INTEGER NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'publicada',
+  total_entries INTEGER NOT NULL,
+  participants_count INTEGER NOT NULL,
+  csv_text TEXT NOT NULL,
+  csv_sha256 TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  published_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS advent_final_ranges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list_id INTEGER NOT NULL REFERENCES advent_final_lists(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  display_name TEXT NOT NULL,
+  participant_code TEXT NOT NULL,
+  entries INTEGER NOT NULL,
+  range_start INTEGER NOT NULL,
+  range_end INTEGER NOT NULL,
+  UNIQUE (list_id, participant_code),
+  UNIQUE (list_id, range_start)
+);
+CREATE TABLE IF NOT EXISTS advent_final_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list_id INTEGER NOT NULL REFERENCES advent_final_lists(id),
+  once_date TEXT NOT NULL,
+  once_number TEXT NOT NULL,
+  winner_range_id INTEGER REFERENCES advent_final_ranges(id) ON DELETE SET NULL,
+  winner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  winner_display_name TEXT NOT NULL,
+  claim_status TEXT NOT NULL DEFAULT 'pendent',
+  claim_deadline TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (list_id, once_date, once_number)
+);
+CREATE TABLE IF NOT EXISTS advent_final_email_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list_id INTEGER NOT NULL REFERENCES advent_final_lists(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  email TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (list_id, email, kind)
+);
 CREATE INDEX IF NOT EXISTS idx_advent_opens_dia ON advent_opens(day);
 CREATE INDEX IF NOT EXISTS idx_advent_entries_user ON advent_entries(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_advent_entries_refkey ON advent_entries(user_id, source, ref_key);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_advent_draws_dia ON advent_draws(scope, day);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_refcode ON users(referral_code) WHERE referral_code IS NOT NULL AND referral_code <> '';
+CREATE INDEX IF NOT EXISTS idx_advent_final_ranges_list ON advent_final_ranges(list_id, range_start);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_advent_final_ranges_user ON advent_final_ranges(list_id, user_id) WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_advent_final_results_list ON advent_final_results(list_id, once_date, id);
 `);
 
 // 2026-12-01: els sorteigs queden pendents de publicar (publicat 0/1);

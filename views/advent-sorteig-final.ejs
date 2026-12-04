@@ -1,0 +1,80 @@
+<section class="hero">
+  <h1>⭐ Gran sorteig final <span class="accent">de l'Advent</span></h1>
+  <p>El guanyador del gran premi, valorat en <%= valorGranPremi %> €, es determinarà el <strong>28 de desembre de 2026</strong> amb el número de cinc xifres del <strong>Cupó Diari de l'ONCE</strong> d'aquella nit.</p>
+</section>
+
+<div class="dades">
+  <h2 class="seccio" style="margin-top:0">Com funciona</h2>
+  <p>Les participacions es tanquen el <strong>24 de desembre a les 23:59</strong>. El <strong>26 de desembre</strong> publicarem aquí la llista definitiva: cada participant tindrà un tram continu de números entre <strong>00000 i 99999</strong>, proporcional a les seves participacions.</p>
+  <p>Guanyarà la persona el tram de la qual contingui el número premiat de l'ONCE. La sèrie del cupó no intervé. Aquesta promoció no està patrocinada, avalada ni administrada per l'ONCE.</p>
+  <p class="meta">Consulta les <a href="/calendari/bases">bases legals</a> · <a href="/calendari">Torna al Calendari d'Advent</a></p>
+</div>
+
+<% if (!llista) { %>
+  <div class="avis">⏳ La llista de trams encara no està publicada. Es publicarà el 26 de desembre.</div>
+<% } else { %>
+  <h2 class="seccio">Llista de trams · versió <%= llista.version %></h2>
+  <p class="meta">
+    <%= llista.participants_count %> participants · <%= llista.total_entries %> participacions ·
+    <a href="/calendari/sorteig-final.csv">Descarrega el CSV</a><br>
+    SHA-256 del CSV: <code style="word-break:break-all"><%= llista.csv_sha256 %></code>
+  </p>
+
+  <% if (meuTram) { %>
+    <div class="exit">⭐ El teu tram és <strong><%= String(meuTram.range_start).padStart(5, '0') %>–<%= String(meuTram.range_end).padStart(5, '0') %></strong> · codi <strong><%= meuTram.participant_code %></strong> · <%= meuTram.entries %> participacions.</div>
+  <% } %>
+
+  <% if (resultats.length) { %>
+    <% const ultim = resultats[resultats.length - 1]; %>
+    <div class="dades" style="border:2px solid var(--accent)">
+      <h2 class="seccio" style="margin-top:0">🏆 Resultat</h2>
+      <p>El número del Cupó Diari de l'ONCE del <%= ultim.once_date %> ha estat <strong><%= ultim.once_number %></strong>.</p>
+      <p>Queda dins del tram <strong><%= String(ultim.range_start).padStart(5, '0') %>–<%= String(ultim.range_end).padStart(5, '0') %></strong>, així que el guanyador o guanyadora és <strong><%= ultim.winner_display_name %></strong>. Enhorabona!</p>
+      <% if (resultats.length > 1) { %>
+        <p class="meta">Resultats registrats: <% resultats.forEach(function (r, i) { %><%= i ? ' · ' : '' %><%= r.once_date %>: <%= r.once_number %> (<%= r.winner_display_name %>)<% }); %></p>
+      <% } %>
+    </div>
+  <% } %>
+
+  <form class="formulari" method="get" action="/calendari/sorteig-final" style="max-width:42rem">
+    <div class="camp">
+      <label>Cerca per nom o codi personal</label>
+      <input name="q" value="<%= consulta %>" placeholder="Ex. Maria O. o PV-1234ABCD">
+    </div>
+    <button class="boto menut" type="submit">Cerca el tram</button>
+    <% if (consulta) { %> <a class="boto secundari menut" href="/calendari/sorteig-final">Mostra tota la llista</a><% } %>
+  </form>
+
+  <form class="formulari" method="get" action="/calendari/sorteig-final" style="max-width:42rem">
+    <div class="camp">
+      <label>Comprova un número de l'ONCE</label>
+      <input name="numero" value="<%= numeroConsulta %>" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="00000">
+    </div>
+    <button class="boto menut" type="submit">Comprova el número</button>
+    <% if (numeroConsulta) { %>
+      <% if (tramNumero) { %>
+        <p class="exit">El número <strong><%= numeroConsulta %></strong> queda dins del tram <strong><%= String(tramNumero.range_start).padStart(5, '0') %>–<%= String(tramNumero.range_end).padStart(5, '0') %></strong> de <strong><%= tramNumero.display_name %></strong>.</p>
+      <% } else { %>
+        <p class="error">Cal un número de cinc xifres.</p>
+      <% } %>
+    <% } %>
+  </form>
+
+  <% if (!trams.length) { %>
+    <p>No s'ha trobat cap participant amb aquesta cerca.</p>
+  <% } else { %>
+    <table class="llista">
+      <thead><tr><th>Codi</th><th>Participant</th><th>Participacions</th><th>Tram</th></tr></thead>
+      <tbody>
+        <% for (const t of trams) { %>
+          <tr>
+            <td><code><%= t.participant_code %></code></td>
+            <td><%= t.display_name %></td>
+            <td><strong><%= t.entries %></strong></td>
+            <td><strong><%= String(t.range_start).padStart(5, '0') %>–<%= String(t.range_end).padStart(5, '0') %></strong></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  <% } %>
+<% } %>

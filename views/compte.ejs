@@ -24,6 +24,14 @@
 <% if (avisa === 'verifica') { %><div class="error">Verifica el teu email abans de gestionar un club.</div><% } %>
 <% if (avisa === 'email-canviat') { %><div class="avis">Email actualitzat. T'hem enviat el nou enllaç de verificació.</div><% } %>
 
+<% if (tramFinalAdvent) { %>
+  <div class="dades">
+    <h2 style="margin-top:0">⭐ Gran sorteig final de l'Advent</h2>
+    <p>El teu tram és <strong><%= String(tramFinalAdvent.range_start).padStart(5, '0') %>–<%= String(tramFinalAdvent.range_end).padStart(5, '0') %></strong> · codi <strong><%= tramFinalAdvent.participant_code %></strong> · <%= tramFinalAdvent.entries %> participacions.</p>
+    <p class="meta"><a href="/calendari/sorteig-final">Consulta la llista completa i el resultat</a>.</p>
+  </div>
+<% } %>
+
 <form class="formulari" action="/elmeucompte" method="post">
   <h2>Les meves dades</h2>
   <div class="camp"><label>Nom i cognoms</label><input name="nom" value="<%= user.name %>" maxlength="80"></div>

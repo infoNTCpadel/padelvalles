@@ -1,6 +1,6 @@
 <section class="hero">
   <h1>🎄 Calendari d'Advent <span class="accent">PadelVallès</span></h1>
-  <p>De l'1 al 24 de desembre: cada dia, un regal de pàdel. Obre la casella del dia, entra al sorteig d'aquell regal i suma participacions per al <strong>gran sorteig final del 28 de desembre, amb un premi valorat en <%= valorGranPremi %> €</strong> (el seu contingut és secret fins al final!).</p>
+  <p>De l'1 al 24 de desembre: cada dia, un regal de pàdel. Obre la casella del dia, entra al sorteig d'aquell regal i suma participacions per al <strong>gran sorteig final del 28 de desembre, amb un premi valorat en <%= valorGranPremi %> €</strong>. El guanyador es determinarà amb el número del Cupó Diari de l'ONCE d'aquella nit.</p>
 </section>
 
 <% if (obert) { %>
@@ -21,7 +21,7 @@
   <span class="etiqueta">🔥 +2 per cada ratxa de 7 dies seguits</span>
   <span class="etiqueta">📸 +1 per comentar la publicació del dia a Instagram i +1 per donar-hi «m'agrada»</span>
 </div>
-<p class="meta">Cada dia sortegem el regal entre qui ha obert la casella aquell dia. El 28 de desembre, totes les participacions acumulades entren al gran sorteig final. Perquè et sumin els +1 d'Instagram, cal tenir el teu usuari d'Instagram (@) desat al teu compte de PadelVallès. Consulta les <a href="/calendari/bases">bases legals</a>.</p>
+<p class="meta">Cada dia sortegem el regal entre qui ha obert la casella aquell dia. Les participacions per al gran premi es tanquen el 24 de desembre a les 23:59. El 26 publicarem el tram de números 00000–99999 de cada participant, proporcional a les seves participacions, i el 28 guanyarà qui contingui el número del Cupó Diari de l'ONCE. Perquè et sumin els +1 d'Instagram, cal tenir el teu usuari d'Instagram (@) desat al teu compte de PadelVallès. Consulta el <a href="/calendari/sorteig-final">gran sorteig final</a> i les <a href="/calendari/bases">bases legals</a>.</p>
 
 <% if (meu) { %>
 <h2 class="seccio">La teva participació</h2>
@@ -31,6 +31,9 @@
     <span class="etiqueta">📅 <%= meu.obertes %> de 24 caselles obertes</span>
     <span class="etiqueta">👥 <%= meu.amics %> amics convidats verificats</span>
   </div>
+  <% if (meu.tramFinal) { %>
+    <p class="meta">⭐ El teu tram per al gran sorteig final és <strong><%= String(meu.tramFinal.range_start).padStart(5, '0') %>–<%= String(meu.tramFinal.range_end).padStart(5, '0') %></strong> · codi <strong><%= meu.tramFinal.participant_code %></strong>. <a href="/calendari/sorteig-final">Consulta la llista completa</a>.</p>
+  <% } %>
   <% if (meu.instagram) { %>
     <p class="meta">📸 El teu Instagram: <strong>@<%= meu.instagram %></strong> · <a href="/elmeucompte">Canvia'l</a></p>
   <% } else { %>

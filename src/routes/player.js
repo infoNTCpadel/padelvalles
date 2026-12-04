@@ -4,6 +4,7 @@ import db from '../db.js';
 import { requireLogin } from '../middleware.js';
 import { MODALITATS, NIVELLS, nomNivell } from '../brand.js';
 import { sincronitzaContacteBrevo } from '../mail.js';
+import { tramUsuari } from '../lib/advent-final.js';
 
 const r = Router();
 
@@ -82,6 +83,7 @@ r.get('/elmeucompte', requireLogin, (req, res) => {
     ORDER BY t.starts_at ASC`).all(user.id);
   res.render('compte', { titol: 'El meu compte', user, interessos, clubs, elsMeusClubs, elMeuOrganitzador, NIVELLS,
     inscripcions, invitacionsRebudes, invitacionsEnviades, invitacionsRebutjades, anuncis, MODALITATS,
+    tramFinalAdvent: tramUsuari(user.id),
     avisa: req.query.avisa || '', q: req.query });
 });
 
