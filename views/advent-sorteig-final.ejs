@@ -63,7 +63,8 @@
   <% if (!trams.length) { %>
     <p>No s'ha trobat cap participant amb aquesta cerca.</p>
   <% } else { %>
-    <table class="llista">
+    <div class="taula-scroll">
+    <table class="llista trams">
       <thead><tr><th>Codi</th><th>Participant</th><th>Participacions</th><th>Tram</th></tr></thead>
       <tbody>
         <% for (const t of trams) { %>
@@ -76,5 +77,6 @@
         <% } %>
       </tbody>
     </table>
+    </div>
   <% } %>
 <% } %>

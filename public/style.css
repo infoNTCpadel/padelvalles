@@ -61,6 +61,13 @@ h2.seccio { margin: 2rem 0 .5rem; }
 table.llista { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; margin: 1rem 0; }
 table.llista th, table.llista td { padding: .6rem .8rem; border-bottom: 1px solid var(--vora); text-align: left; font-size: .92rem; }
 table.llista th { background: var(--bg); color: #fff; }
+.taula-scroll { overflow-x: auto; margin: 1rem 0; }
+.taula-scroll table.llista { margin: 0; }
+table.llista.trams td code, table.llista.trams td:last-child { white-space: nowrap; }
+@media (max-width: 640px) {
+  table.llista.trams th, table.llista.trams td { padding: .5rem .45rem; font-size: .82rem; }
+  table.llista.trams th:first-child, table.llista.trams td:first-child { display: none; }
+}
 .insignia { display: inline-block; padding: .15rem .6rem; border-radius: 20px; font-size: .8rem; font-weight: 700; }
 .insignia.pendent { background: #FEF3C7; color: #92400E; }
 .insignia.publicat { background: #D1FAE5; color: #065F46; }
