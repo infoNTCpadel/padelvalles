@@ -9,6 +9,7 @@ import { sembraDeadlineOha20261021 } from './seed-deadline-oha-20261021.js';
 import { sembraCandidats20261026 } from './seed-candidats-20261026.js';
 import { sembraCandidats20261102 } from './seed-candidats-20261102.js';
 import { sembraCandidats20261130 } from './seed-candidats-20261130.js';
+import { sembraCandidats20261207 } from './seed-candidats-20261207.js';
 import { actualitzaPremisAdvent20261114 } from './seed-advent-premis-20261114.js';
 import { sembraEmailsClubs20261118 } from './seed-emails-clubs-20261118.js';
 
@@ -553,6 +554,7 @@ sembraDeadlineOha20261021(db);
 sembraCandidats20261026(db);
 sembraCandidats20261102(db);
 sembraCandidats20261130(db);
+sembraCandidats20261207(db);
 sembraEmailsClubs20261118(db);
 
 // --- Calendari d'Advent (mòdul ocult: només accessible per la ruta directa
