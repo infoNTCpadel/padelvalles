@@ -10,6 +10,7 @@
 <% if (esborrat) { %><div class="avis">Compte esborrat.</div><% } %>
 <% if (typeof reenvit !== 'undefined' && reenvit) { %><div class="avis">Correu de verificació reenviat.</div><% } %>
 <% if (typeof verificat !== 'undefined' && verificat) { %><div class="avis">Compte verificat manualment.</div><% } %>
+<% if (typeof instagram !== 'undefined' && instagram) { %><div class="avis">Instagram actualitzat.</div><% } %>
 <% if (typeof brevo !== 'undefined' && brevo) { %><div class="avis"><%= brevo %></div><% } %>
 <h2 class="seccio">Se esborren aviat (sense verificar)</h2>
 <% if (!properaPurga.length) { %><p class="meta">Cap compte a punt de ser esborrat per la purga automàtica (30 dies sense verificar).</p><% } else { %>
@@ -31,7 +32,7 @@
 <table class="llista">
   <tr><th>Nom</th><th>Email</th><th>Instagram</th><th>Rol</th><th>Verificat</th><th>Alta</th><th></th></tr>
   <% for (const u of usuaris) { %>
-    <tr><td><%= u.name %></td><td><%= u.email %></td><td><%= u.instagram ? '@' + u.instagram : '—' %></td><td><%= u.role %></td>
+    <tr><td><%= u.name %></td><td><%= u.email %></td><td><form class="enlinia" action="/admin/usuaris/<%= u.id %>/instagram" method="post"><input name="instagram" value="<%= u.instagram || '' %>" placeholder="@instagram" size="16" style="width:9em"><button class="boto secundari menut">Desa</button></form></td><td><%= u.role %></td>
     <td><%= u.email_verified ? 'Sí' : 'No' %></td><td><%= u.created_at.slice(0,10) %></td>
     <td>
       <% if (!u.email_verified) { %>

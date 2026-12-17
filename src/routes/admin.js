@@ -381,7 +381,7 @@ r.get('/usuaris', (req, res) => {
       AND NOT EXISTS (SELECT 1 FROM advent_entries e WHERE e.user_id = u.id)
       AND NOT EXISTS (SELECT 1 FROM advent_draws d WHERE d.winner_user_id = u.id)
     ORDER BY u.created_at ASC LIMIT 100`).all();
-  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, properaPurga, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null });
+  res.render('admin/usuaris', { titol: 'Usuaris', usuaris, properaPurga, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null, instagram: req.query.instagram || null });
 });
 
 // Esborrar un compte NO verificat (neteja d'emails erronis o spam; la FK fa cascada)
@@ -392,6 +392,20 @@ r.post('/usuaris/:id/elimina', (req, res) => {
   }
   esborraUsuari(u.id);
   res.redirect('/admin/usuaris?f=no-verificats&esborrat=1');
+});
+
+// Corregir l'@ d'Instagram d'un usuari (p. ex. evita787 -> evita_787):
+// sense l'@ correcte no se li poden abonar els +1 de l'Advent.
+r.post('/usuaris/:id/instagram', (req, res) => {
+  const u = db.prepare('SELECT id, instagram FROM users WHERE id = ?').get(req.params.id);
+  if (u) {
+    const net = String(req.body.instagram || '').trim().replace(/^@+/, '').toLowerCase();
+    if (net === '' || /^[a-z0-9._]{1,30}$/.test(net)) {
+      db.prepare('UPDATE users SET instagram = ? WHERE id = ?').run(net || null, u.id);
+      log(req.session.user.id, 'instagram_corregit', 'user', u.id, `${u.instagram || '-'} -> ${net || '-'}`);
+    }
+  }
+  res.redirect('/admin/usuaris?instagram=1');
 });
 
 // Canviar rol jugador <-> monitor (l'admin assigna el rol; el club autoritza després)
