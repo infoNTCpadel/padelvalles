@@ -384,6 +384,18 @@ r.get('/usuaris', (req, res) => {
   res.render('admin/usuaris', { titol: 'Usuaris', usuaris, properaPurga, filtre: req.query.f === 'no-verificats' ? 'no-verificats' : 'tots', totalNoVerificats, esborrat: req.query.esborrat || null, reenvit: req.query.reenvit || null, verificat: req.query.verificat || null, brevo: req.query.brevo || null, instagram: req.query.instagram || null });
 });
 
+// Fitxa d'usuari (CRM): dades i totes les accions en una sola pantalla.
+// La llista d'usuaris només mostra i enllaça aquí, sense botons per fila.
+r.get('/usuaris/:id', (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!u) return res.redirect('/admin/usuaris');
+  const participacions = db.prepare('SELECT COALESCE(SUM(points),0) n FROM advent_entries WHERE user_id = ?').get(u.id).n;
+  const caselles = db.prepare('SELECT COUNT(*) n FROM advent_opens WHERE user_id = ?').get(u.id).n;
+  res.render('admin/usuari', { titol: u.name, u, participacions, caselles,
+    instagram: req.query.instagram || null, reenvit: req.query.reenvit || null,
+    verificat: req.query.verificat || null, rol: req.query.rol || null });
+});
+
 // Esborrar un compte NO verificat (neteja d'emails erronis o spam; la FK fa cascada)
 r.post('/usuaris/:id/elimina', (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
@@ -405,7 +417,7 @@ r.post('/usuaris/:id/instagram', (req, res) => {
       log(req.session.user.id, 'instagram_corregit', 'user', u.id, `${u.instagram || '-'} -> ${net || '-'}`);
     }
   }
-  res.redirect('/admin/usuaris?instagram=1');
+  res.redirect(`/admin/usuaris/${req.params.id}?instagram=1`);
 });
 
 // Canviar rol jugador <-> monitor (l'admin assigna el rol; el club autoritza després)
@@ -416,7 +428,7 @@ r.post('/usuaris/:id/rol', (req, res) => {
     db.prepare('UPDATE users SET role = ? WHERE id = ?').run(rol, req.params.id);
     log(req.session.user.id, 'canvi_rol', 'user', req.params.id, `${u.role} -> ${rol}`);
   }
-  res.redirect('/admin/usuaris');
+  res.redirect(`/admin/usuaris/${req.params.id}?rol=1`);
 });
 
 // Reenviar l'email de verificació (p. ex. quan Brevo ha fallat per falta de
@@ -430,7 +442,7 @@ r.post('/usuaris/:id/reenvia-verificacio', (req, res) => {
     sendVerificationEmail(u.email, u.name, token);
     log(req.session.user.id, 'verificacio_reenviada', 'user', u.id, u.email);
   }
-  res.redirect('/admin/usuaris?f=no-verificats&reenvit=1');
+  res.redirect(`/admin/usuaris/${req.params.id}?reenvit=1`);
 });
 
 // Verificar manualment un compte: mateixos efectes que clicar l'enllaç
@@ -447,7 +459,7 @@ r.post('/usuaris/:id/verifica', (req, res) => {
     try { abonaReferit(u.id); } catch { /* mai no bloqueja la verificació */ }
     log(req.session.user.id, 'usuari_verificat_manual', 'user', u.id, u.email);
   }
-  res.redirect('/admin/usuaris?f=no-verificats&verificat=1');
+  res.redirect(`/admin/usuaris/${req.params.id}?verificat=1`);
 });
 
 // Sincronització amb Brevo (model de consentiment): crea l'atribut BUTLLETI

@@ -1,0 +1,36 @@
+<h1><%= u.name %></h1>
+<p><a href="/admin/usuaris">← Usuaris</a></p>
+<% if (typeof instagram !== 'undefined' && instagram) { %><div class="avis">Instagram actualitzat.</div><% } %>
+<% if (typeof reenvit !== 'undefined' && reenvit) { %><div class="avis">Correu de verificació reenviat.</div><% } %>
+<% if (typeof verificat !== 'undefined' && verificat) { %><div class="avis">Compte verificat manualment.</div><% } %>
+<% if (typeof rol !== 'undefined' && rol) { %><div class="avis">Rol actualitzat.</div><% } %>
+
+<table class="llista">
+  <tr><th>Email</th><td><%= u.email %></td></tr>
+  <tr><th>Rol</th><td><%= u.role %></td></tr>
+  <tr><th>Verificat</th><td><%= u.email_verified ? 'Sí' : 'No' %></td></tr>
+  <tr><th>Alta</th><td><%= u.created_at.slice(0,10) %></td></tr>
+  <% if (u.phone) { %><tr><th>Telèfon</th><td><%= u.phone %></td></tr><% } %>
+  <tr><th>Butlletí</th><td><%= u.newsletter ? 'Consentit' : 'No consentit' %></td></tr>
+  <tr><th>Advent</th><td><%= participacions %> participacions · <%= caselles %> caselles obertes</td></tr>
+</table>
+
+<h2 class="seccio">Instagram</h2>
+<form action="/admin/usuaris/<%= u.id %>/instagram" method="post">
+  <input name="instagram" value="<%= u.instagram || '' %>" placeholder="@instagram" size="24">
+  <button class="boto secundari menut">Desa</button>
+</form>
+<p class="meta">Sense l'@ correcte no se li poden abonar els +1 de comentar i m'agrada de l'Advent.</p>
+
+<h2 class="seccio">Accions</h2>
+<% if (!u.email_verified) { %>
+  <form class="enlinia" action="/admin/usuaris/<%= u.id %>/reenvia-verificacio" method="post"><button class="boto secundari menut">Reenvia verificació</button></form>
+  <form class="enlinia" action="/admin/usuaris/<%= u.id %>/verifica" method="post" onsubmit="return confirm('Verificar aquest compte manualment?')"><button class="boto secundari menut">Verifica</button></form>
+  <form class="enlinia" action="/admin/usuaris/<%= u.id %>/elimina" method="post" onsubmit="return confirm('Esborrar aquest compte no verificat?')"><button class="boto secundari menut">Esborra</button></form>
+<% } else if (u.role === 'player') { %>
+  <form class="enlinia" action="/admin/usuaris/<%= u.id %>/rol" method="post"><input type="hidden" name="rol" value="monitor"><button class="boto secundari menut">Fes monitor</button></form>
+<% } else if (u.role === 'monitor') { %>
+  <form class="enlinia" action="/admin/usuaris/<%= u.id %>/rol" method="post"><input type="hidden" name="rol" value="player"><button class="boto secundari menut">Torna a jugador</button></form>
+<% } else { %>
+  <p class="meta">Cap acció disponible per a aquest rol.</p>
+<% } %>
