@@ -124,7 +124,7 @@ function pvCopiaReferit() {
           <div class="premi"><%= d.title %></div>
           <% if (guanyadors[d.day]) { %><div class="meta">🏆 <%= guanyadors[d.day] %></div><% } %>
         <% } else if (d.is_final) { %>
-          <div class="premi">Gran premi final · <%= valorGranPremi %> €</div>
+          <div class="premi">Gran premi final · Pala Royal Padel Cross Pro Mexico 2025</div>
           <div class="meta">Avui és el gran dia!</div>
         <% } else { %>
           <div class="premi">🎁 Casella d'avui</div>
@@ -132,7 +132,7 @@ function pvCopiaReferit() {
         <% } %>
       <% } else { %>
         <% if (d.is_final) { %>
-          <div class="premi">Gran premi final · <%= valorGranPremi %> €</div>
+          <div class="premi">Gran premi final · Pala Royal Padel Cross Pro Mexico 2025</div>
           <div class="meta">🔒 Es desvela el 24 de desembre</div>
         <% } else { %>
           <div class="meta">🔒 S'obri el <%= d.day %> de desembre</div>

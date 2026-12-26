@@ -31,12 +31,12 @@
       <h2>🎄 Calendari d'Advent PadelVallès</h2>
       <% if (advent.fase === 'abans') { %>
         <% if (user) { %>
-          <p>Ja estàs registrat! El calendari s'obre l'1 de desembre: 24 dies, 24 regals de pàdel i un gran premi final valorat en 180 €.</p>
+          <p>Ja estàs registrat! El calendari s'obre l'1 de desembre: 24 dies, 24 regals de pàdel i una pala Royal Padel Cross Pro Mexico 2025 com a gran premi final.</p>
         <% } else { %>
-          <p>De l'1 al 24 de desembre, un regal de pàdel cada dia i un gran premi final valorat en 180 €. Registra't gratis i no te'n perdis cap.</p>
+          <p>De l'1 al 24 de desembre, un regal de pàdel cada dia i una pala Royal Padel Cross Pro Mexico 2025 com a gran premi final. Registra't gratis i no te'n perdis cap.</p>
         <% } %>
       <% } else { %>
-        <p>Casella d'avui: <strong>dia <%= advent.dia %> de 24</strong>. Obre-la i suma una participació per al gran premi final valorat en 180 €.</p>
+        <p>Casella d'avui: <strong>dia <%= advent.dia %> de 24</strong>. Obre-la i suma una participació per al gran premi final: una pala Royal Padel Cross Pro Mexico 2025.</p>
         <% if (typeof adventUsuari !== 'undefined' && adventUsuari && adventUsuari.obert) { %>
           <p class="banda-advent-meta">✅ Ja has obert la casella d'avui · Tens <%= adventUsuari.participacions %> participacions</p>
         <% } %>
