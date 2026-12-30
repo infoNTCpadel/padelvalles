@@ -23,6 +23,7 @@ import { sembraClubsTanda6_20261230 } from './seed-clubs-tanda6-20261230.js';
 import { sembraClubsTanda7_20261230 } from './seed-clubs-tanda7-20261230.js';
 import { normalitzaPobles20261230 } from './seed-pobles-20261230.js';
 import { fusionaClubs20261230 } from './seed-fusio-clubs-20261230.js';
+import { sembraPistes20261230 } from './seed-pistes-20261230.js';
 import { actualitzaPremisAdvent20261114 } from './seed-advent-premis-20261114.js';
 import { sembraEmailsClubs20261118 } from './seed-emails-clubs-20261118.js';
 
@@ -582,6 +583,7 @@ sembraClubsTanda6_20261230(db);
 sembraClubsTanda7_20261230(db);
 normalitzaPobles20261230(db);
 fusionaClubs20261230(db);
+sembraPistes20261230(db);
 sembraEmailsClubs20261118(db);
 
 // --- Calendari d'Advent (mòdul ocult: només accessible per la ruta directa
