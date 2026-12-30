@@ -11,6 +11,7 @@
     <div class="meta">📍 <%= club.town %> · <%= COMARQUES[club.comarca] %><% if (club.address) { %> · <%= club.address %><% } %></div>
     <% if (club.courts) { %><div class="meta"><%= club.courts %> pistes</div><% } %>
     <% if (club.description) { %><p class="descripcio"><%= club.description %></p><% } %>
+    <p class="descripcio"><%= club.name %> és un club de pàdel de <%= club.town %>, al <%= COMARQUES[club.comarca] %><% if (club.courts) { %>, amb <%= club.courts %> pistes<% } %>.<% if (club.claimed) { %> És un club verificat a PadelVallès: el gestiona el propi club.<% } %><% if (tornejos.length) { %> Té <%= tornejos.length %> <%= tornejos.length === 1 ? 'torneig publicat properament' : 'tornejos publicats properament' %><% if (tornejosPassats.length) { %> i <%= tornejosPassats.length %> <%= tornejosPassats.length === 1 ? 'torneig ja jugat' : 'tornejos ja jugats' %> a l'historial<% } %>.<% } else if (tornejosPassats.length) { %> A l'historial hi consten <%= tornejosPassats.length %> <%= tornejosPassats.length === 1 ? 'torneig ja jugat' : 'tornejos ja jugats' %>.<% } %> Segueix-lo per rebre avisos quan publiqui tornejos nous.</p>
     <div class="club-accions">
       <% if (club.website) { %><a class="boto secundari menut" href="<%= club.website %>" target="_blank" rel="nofollow noopener">Web del club</a><% } %>
       <% if (user) { %>
@@ -43,9 +44,38 @@
       <a href="/torneig/<%= t.id %>"><img class="cartell" src="/torneig/<%= t.id %>/cartell.svg" alt="Cartell: <%= t.name %>" loading="lazy"></a>
       <div class="cos">
         <h3><a href="/torneig/<%= t.id %>"><%= t.name %></a></h3>
-        <div class="meta">📅 <%= t.starts_at %> – <%= t.ends_at %></div>
+        <div class="meta">📅 <time datetime="<%= String(t.starts_at).slice(0,10) %>"><%= dataLlarga(t.starts_at) %></time><% if (String(t.ends_at).slice(0,10) !== String(t.starts_at).slice(0,10)) { %> – <time datetime="<%= String(t.ends_at).slice(0,10) %>"><%= dataLlarga(t.ends_at) %></time><% } %></div>
         <a class="targeta-accio" href="/torneig/<%= t.id %>">Més informació →</a>
       </div>
     </article>
   <% } %>
 </div>
+
+<% if (tornejosPassats.length) { %>
+<div class="seccio-cap">
+  <h2>Tornejos ja jugats en aquest club</h2>
+</div>
+<ul class="llista-neta">
+  <% for (const t of tornejosPassats) { %>
+    <li><a href="/torneig/<%= t.id %>"><%= t.name %></a> <span class="meta">· <time datetime="<%= String(t.starts_at).slice(0,10) %>"><%= dataLlarga(t.starts_at) %></time></span></li>
+  <% } %>
+</ul>
+<% } %>
+
+<% if (altresClubs.length) { %>
+<div class="seccio-cap">
+  <h2>Altres clubs de pàdel a <%= club.town %></h2>
+</div>
+<ul class="llista-neta">
+  <% for (const c of altresClubs) { %>
+    <li><a href="/club/<%= c.id %>"><%= c.name %></a></li>
+  <% } %>
+</ul>
+<% } %>
+
+<% if (!club.claimed) { %>
+<div class="avis" style="margin-top:1.5rem">
+  <strong>És el teu club?</strong> Reclama'l gratis per gestionar la fitxa, publicar els teus tornejos i sortir millor a Google quan la gent busca pàdel a <%= club.town %>.
+  <p style="margin:.6rem 0 0"><a class="boto menut" href="/club/sollicita">Reclama aquest club</a></p>
+</div>
+<% } %>

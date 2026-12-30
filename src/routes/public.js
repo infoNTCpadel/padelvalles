@@ -294,6 +294,15 @@ r.get('/club/:id', (req, res) => {
     SELECT * FROM tournaments
     WHERE club_id = ? AND status = 'published' AND ends_at >= ?
     ORDER BY starts_at ASC`).all(club.id, avui);
+  // SEO bloc 2: historial i clubs del mateix poble, perquè la fitxa no sigui un clon buit.
+  const tornejosPassats = db.prepare(`
+    SELECT * FROM tournaments
+    WHERE club_id = ? AND status = 'published' AND ends_at < ?
+    ORDER BY starts_at DESC LIMIT 12`).all(club.id, avui);
+  const altresClubs = db.prepare(`
+    SELECT id, name FROM clubs
+    WHERE verified = 1 AND town = ? AND id != ?
+    ORDER BY name`).all(club.town, club.id);
   let segueix = false;
   if (req.session.user) {
     segueix = !!db.prepare('SELECT 1 FROM follows WHERE user_id = ? AND club_id = ?').get(req.session.user.id, club.id);
@@ -302,7 +311,7 @@ r.get('/club/:id', (req, res) => {
   // Qui gestiona el club (qui el va sol·licitar/reclamar)
   const gestors = db.prepare(`SELECT u.name FROM club_users cu JOIN users u ON u.id = cu.user_id
     WHERE cu.club_id = ? ORDER BY u.name`).all(club.id).map(g => g.name);
-  res.render('club', { titol: club.name, club, tornejos, segueix, numSeguidors, gestors, COMARQUES,
+  res.render('club', { titol: `${club.name} · pàdel a ${club.town}`, club, tornejos, tornejosPassats, altresClubs, dataLlarga, segueix, numSeguidors, gestors, COMARQUES,
     metaDescription: `${club.name}: club de pàdel a ${club.town} (${COMARQUES[club.comarca] || ''}). Consulta els seus tornejos a PadelVallès. Club de pádel en ${club.town}.`,
     canonical: `${BASE()}/club/${club.id}`,
     jsonLd: jsonLd({ '@context': 'https://schema.org', '@type': 'SportsClub', name: club.name,
