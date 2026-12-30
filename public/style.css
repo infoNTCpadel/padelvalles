@@ -291,6 +291,8 @@ table.llista.trams td code, table.llista.trams td:last-child { white-space: nowr
 .banda-pagina .contenidor { position: relative; padding-top: 2.4rem; padding-bottom: 2.2rem; }
 .banda-pagina h1 { margin: 0 0 .4rem; font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 800; }
 .banda-pagina p { margin: 0; color: #F7EFE3; opacity: .9; max-width: 640px; }
+.banda-pagina a { color: #FFC98A; text-decoration: underline; text-underline-offset: 2px; }
+.banda-pagina a:hover { color: #FFE3BC; }
 .torna { display: inline-block; margin: 1.2rem 0 .4rem; color: var(--bg); font-weight: 600; text-decoration: none; }
 .torna:hover { color: var(--accent); }
 
