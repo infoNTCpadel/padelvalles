@@ -356,6 +356,13 @@ r.get('/jugadors', (req, res) => {
 });
 
 // Fitxa del club
+// Fitxes fusionades el 2026-12-30: redirecció permanent a la fitxa bona.
+const CLUBS_FUSIONATS = { 60: 12, 31: 106, 73: 109 };
+r.get('/club/:id', (req, res, next) => {
+  const desti = CLUBS_FUSIONATS[req.params.id];
+  if (desti) return res.redirect(301, `/club/${desti}`);
+  next();
+});
 r.get('/club/:id', (req, res) => {
   const club = db.prepare('SELECT * FROM clubs WHERE id = ? AND verified = 1').get(req.params.id);
   if (!club) return res.status(404).render('404', { titol: 'Club no trobat' });
