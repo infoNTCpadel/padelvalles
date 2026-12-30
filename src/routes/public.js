@@ -32,6 +32,13 @@ function dataLlarga(iso) {
 }
 function jsonLd(obj) { return JSON.stringify(obj).replace(/</g, '\\u003c'); }
 const BASE = () => process.env.APP_URL || 'https://padelvalles.com';
+// Privacitat: als llistats públics, nom + inicial del cognom («Marta G.»).
+function nomCurt(nom) {
+  const parts = String(nom || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts[0] || '';
+  const nomPropi = parts[0].charAt(0).toUpperCase() + parts[0].slice(1).toLowerCase();
+  return `${nomPropi} ${parts[1].charAt(0).toUpperCase()}.`;
+}
 
 // Inici
 r.get('/', (req, res) => {
@@ -55,7 +62,14 @@ r.get('/', (req, res) => {
   }
   res.render('index', { titol: 'Tornejos de pàdel al Vallès, tots en un lloc', propers, clubs, totalClubs, totalTornejos, COMARQUES, estatTorneig, adventUsuari,
     metaDescription: "Tots els tornejos de pàdel del Vallès Occidental i Oriental en un sol lloc: dates, club, categories i inscripció. Torneos de pádel en el Vallès, actualizados cada día.",
-    canonical: BASE() + '/' });
+    canonical: BASE() + '/',
+    jsonLd: jsonLd({ '@context': 'https://schema.org', '@graph': [
+      { '@type': 'Organization', '@id': BASE() + '/#organitzacio', name: 'PadelVallès', url: BASE() + '/',
+        logo: BASE() + '/logo.png', email: 'hola@padelvalles.com',
+        sameAs: ['https://www.instagram.com/padelvalles/', 'https://www.threads.net/@padelvalles'] },
+      { '@type': 'WebSite', '@id': BASE() + '/#web', name: 'PadelVallès', url: BASE() + '/',
+        inLanguage: 'ca', publisher: { '@id': BASE() + '/#organitzacio' } },
+    ] }) });
 });
 
 // Llistat de tornejos amb filtres (inclou els finalitzats dels últims 60 dies com a historial)
@@ -94,7 +108,7 @@ r.get('/torneig/:id', (req, res) => {
   let interessat = false;
   const base = process.env.APP_URL || 'https://padelvalles.com';
   const canonical = `${base}/torneig/${t.id}`;
-  const metaDescription = `${t.name}: torneig de pàdel al ${t.club_nom} (${t.club_poble}), del ${dataLlarga(t.starts_at)} al ${dataLlarga(t.ends_at)}${t.price_text ? ' · ' + t.price_text : ''}. Torneo de pádel en ${t.club_poble}: fechas, precio e inscripción.`;
+  const metaDescription = `${t.name}: torneig de pàdel al ${t.club_nom} (${t.club_poble}), del ${dataLlarga(t.starts_at)} al ${dataLlarga(t.ends_at)}${t.price_text ? ' · ' + t.price_text : ''}. Torneo de pádel en ${t.club_poble}: fechas${t.price_text ? ', precio' : ''} e inscripción.`;
   const preuNum = Number(String(t.price_text || '').replace(',', '.').match(/[0-9]+(\.[0-9]+)?/)?.[0]);
   const ldTorneig = jsonLd({
     '@context': 'https://schema.org', '@type': 'SportsEvent', name: t.name,
@@ -212,7 +226,7 @@ r.get('/torneig/:tid/quadre/:cid', (req, res) => {
   const etiquetaCat = cat ? (MODALITATS[cat.modality] || cat.modality) + (cat.level ? ' · ' + cat.level : '') : '';
   const baseUrl = process.env.APP_URL || 'https://padelvalles.com';
   const publicUrl = `${baseUrl}/torneig/${t.id}/quadre/${comp.id}`;
-  res.render('quadre-public', { titol: 'Quadre: ' + comp.name, t, comp, quadre, etiquetaCat, FORMATS, publicUrl });
+  res.render('quadre-public', { titol: 'Quadre: ' + comp.name, t, comp, quadre, etiquetaCat, FORMATS, publicUrl, nomCurt });
 });
 
 r.get('/torneig/:id/cartell.svg', (req, res) => {
@@ -266,7 +280,7 @@ function paginaPoble(mode) {
     const comarca = COMARQUES[clubs[0]?.comarca] || 'Vallès';
     const pistes = clubs.reduce((a, c) => a + (c.courts || 0), 0);
     const intro = mode === 'tornejos'
-      ? `Tots els tornejos de pàdel a ${poble} (${comarca}) en un sol lloc: dates, club, preu i inscripció. ${tornejos.length ? `Ara mateix hi ha ${tornejos.length} torneig${tornejos.length > 1 ? 's' : ''} publicat${tornejos.length > 1 ? 's' : ''}.` : 'Segueix els clubs del poble i rep un avís quan en publiquin un.'}`
+      ? `Tots els tornejos de pàdel a ${poble} (${comarca}) en un sol lloc: dates, club, preu i inscripció. ${tornejos.length ? `Ara mateix hi ha ${tornejos.length} ${tornejos.length > 1 ? 'tornejos publicats' : 'torneig publicat'}.` : 'Segueix els clubs del poble i rep un avís quan en publiquin un.'}`
       : `Els ${clubs.length} clubs de pàdel de ${poble} (${comarca})${pistes ? `, amb ${pistes} pistes en total` : ''}: on jugar, quins tornejos organitzen i com contactar-hi.`;
     const titol = mode === 'tornejos' ? `Tornejos de pàdel a ${poble}` : `Clubs de pàdel a ${poble}`;
     const metaDescription = mode === 'tornejos'
@@ -301,7 +315,7 @@ r.get('/comunitat', (req, res) => {
   if (q) { sql += ' AND name LIKE ?'; p.push(`%${q}%`); }
   sql += ' ORDER BY name';
   const jugadors = db.prepare(sql).all(...p).map(u => ({
-    nom: u.name,
+    nom: nomCurt(u.name),
     rol: ROLS_COMUNITAT[u.role] || 'Jugador',
     rolClau: u.role,
     nivell: u.level ? nomNivell(u.level) : ''

@@ -21,7 +21,8 @@ quadre.rondes.forEach((ronda, ri) => {
 const nomPareja = (p, costat) => {
   const a1 = p[costat === 'a' ? 'a1' : 'b1'], a2 = p[costat === 'a' ? 'a2' : 'b2'];
   if (!a1 && !a2) return null;
-  return [a1 || '', a2 || ''];
+  const curt = (n) => (typeof nomCurt !== 'undefined' && n) ? nomCurt(n) : (n || '');
+  return [curt(a1), curt(a2)];
 };
 const setsDe = (p) => {
   const s = [];

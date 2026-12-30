@@ -2,6 +2,7 @@ import express from 'express';
 import session from 'express-session';
 import layouts from 'express-ejs-layouts';
 import path from 'node:path';
+import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
 import db from './db.js';
 import { BRAND, fmtDeadline } from './brand.js';
@@ -16,7 +17,25 @@ app.set('trust proxy', 1); // darrere de Traefik: req.ip és la IP real del clie
 app.use(layouts);
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(process.cwd(), 'public')));
-app.use('/fitxers', express.static(path.join(process.cwd(), 'data', 'uploads')));
+// Els uploads es guarden sense extensió: cal servir-los amb el tipus real
+// (detectat pels primers bytes), si no surten com a application/octet-stream.
+app.use('/fitxers', express.static(path.join(process.cwd(), 'data', 'uploads'), {
+  setHeaders(res, filePath) {
+    try {
+      const fd = fs.openSync(filePath, 'r');
+      const buf = Buffer.alloc(12);
+      fs.readSync(fd, buf, 0, 12, 0);
+      fs.closeSync(fd);
+      let tipus = null;
+      if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) tipus = 'image/png';
+      else if (buf[0] === 0xff && buf[1] === 0xd8) tipus = 'image/jpeg';
+      else if (buf.subarray(0, 4).toString() === 'GIF8') tipus = 'image/gif';
+      else if (buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP') tipus = 'image/webp';
+      else if (buf.subarray(0, 4).toString() === '%PDF') tipus = 'application/pdf';
+      if (tipus) res.setHeader('Content-Type', tipus);
+    } catch { /* si no es pot llegir, tipus per defecte */ }
+  },
+}));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'padelvalles-canvia-aixo',
   resave: false,
