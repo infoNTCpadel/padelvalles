@@ -173,3 +173,26 @@ function wrapTitle(title) {
   return lines.slice(0, 3).map((l, i) =>
     `<tspan x="90" dy="${i === 0 ? 0 : 96}">${l}</tspan>`).join('');
 }
+
+// Cartell en PNG per compartir (WhatsApp no mostra SVG com a og:image).
+// Es renderitza amb resvg i les fonts Liberation Sans del repo; si resvg no
+// està disponible, retorna null i qui crida fa servir el logo.
+let Resvg = null;
+try { ({ Resvg } = await import('@resvg/resvg-js')); } catch { /* sense resvg */ }
+const cachePNG = new Map();
+export function cartellPNG(torneig, club) {
+  if (!Resvg) return null;
+  const clau = [torneig.id, torneig.name, torneig.starts_at, torneig.ends_at,
+    torneig.price_text || '', club?.name || '', club?.logo_path || ''].join('|');
+  if (cachePNG.has(clau)) return cachePNG.get(clau);
+  const fonts = ['LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf']
+    .map(f => path.join(process.cwd(), 'public', 'fonts', f)).filter(f => fs.existsSync(f));
+  const svg = cartellSVG(torneig, club).replaceAll('Verdana, sans-serif', 'Liberation Sans');
+  const png = new Resvg(svg, {
+    fitTo: { mode: 'width', value: 1080 },
+    font: { fontFiles: fonts, loadSystemFonts: false, defaultFontFamily: 'Liberation Sans' },
+  }).render().asPng();
+  if (cachePNG.size > 50) cachePNG.clear();
+  cachePNG.set(clau, png);
+  return png;
+}

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { cartellSVG } from '../poster.js';
+import { cartellSVG, cartellPNG } from '../poster.js';
 import { COMARQUES, MODALITATS, TIPUS_TORNEIG, estatTorneig, nomNivell } from '../brand.js';
 import { inscripcioOberta, placesCategoria, inscripcionsDe, potDesapuntar } from '../lib/inscripcions.js';
 import { competicionsDe, FORMATS } from '../lib/competicions.js';
@@ -116,14 +116,14 @@ r.get('/torneig/:id', (req, res) => {
     startDate: String(t.starts_at).slice(0, 10), endDate: String(t.ends_at).slice(0, 10),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    url: canonical, image: `${base}/torneig/${t.id}/cartell.svg`,
+    url: canonical, image: `${base}/torneig/${t.id}/cartell.png`,
     location: { '@type': 'Place', name: t.club_nom, address: { '@type': 'PostalAddress',
       ...(t.club_adreca ? { streetAddress: t.club_adreca } : {}),
       addressLocality: t.club_poble, addressRegion: 'Barcelona', addressCountry: 'ES' } },
     organizer: { '@type': 'Organization', name: t.org_nom || t.club_nom },
     ...(Number.isFinite(preuNum) && preuNum > 0 ? { offers: { '@type': 'Offer', price: preuNum, priceCurrency: 'EUR', url: canonical } } : {}),
   });
-  const ogImage = `${base}/torneig/${t.id}/cartell.svg`;
+  const ogImage = `${base}/torneig/${t.id}/cartell.png`;
   const shareText = `Mira aquest torneig de pàdel: ${t.name} (${t.starts_at} – ${t.ends_at}) al ${t.club_nom} de ${t.club_poble}`;
 
   // Dades d'inscripció (fase 2)
@@ -233,6 +233,15 @@ r.get('/torneig/:id/cartell.svg', (req, res) => {
   const t = getTorneig(req.params.id);
   if (!t) return res.sendStatus(404);
   res.type('image/svg+xml').send(cartellSVG(t, t.club));
+});
+
+// Cartell en PNG: és la imatge que veu WhatsApp en compartir l'enllaç.
+r.get('/torneig/:id/cartell.png', (req, res) => {
+  const t = getTorneig(req.params.id);
+  if (!t) return res.sendStatus(404);
+  const png = cartellPNG(t, t.club);
+  if (!png) return res.redirect(302, '/logo.png');
+  res.type('image/png').set('Cache-Control', 'public, max-age=86400').send(png);
 });
 
 // Directorio de clubs
