@@ -357,7 +357,7 @@ r.get('/jugadors', (req, res) => {
 
 // Fitxa del club
 // Fitxes fusionades el 2026-12-30: redirecció permanent a la fitxa bona.
-const CLUBS_FUSIONATS = { 60: 12, 31: 106, 73: 109 };
+const CLUBS_FUSIONATS = { 60: 12, 31: 106, 73: 109, 111: 19 };
 r.get('/club/:id', (req, res, next) => {
   const desti = CLUBS_FUSIONATS[req.params.id];
   if (desti) return res.redirect(301, `/club/${desti}`);

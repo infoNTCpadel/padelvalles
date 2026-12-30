@@ -7,6 +7,7 @@ const FUSIONS = [
   [12, 60, 'Sant Quirze del Vallès'],   // iPadel Vallés
   [106, 31, null],                      // Augusta Padel by Marta Marrero
   [109, 73, null],                      // Catalunya Padel Club
+  [19, 111, null],                      // Padel 7 Terrassa
 ];
 const TAULES_PK = ['club_users', 'follows']; // PK (user_id, club_id): sense duplicats
 const TAULES = ['club_notes', 'tournaments', 'club_claims',
