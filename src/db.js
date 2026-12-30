@@ -14,6 +14,7 @@ import { sembraCandidats20261214 } from './seed-candidats-20261214.js';
 import { sembraCandidats20261221 } from './seed-candidats-20261221.js';
 import { sembraCandidats20261222 } from './seed-candidats-20261222.js';
 import { sembraCandidats20261228 } from './seed-candidats-20261228.js';
+import { sembraClubsTerrassa20261230 } from './seed-clubs-terrassa-20261230.js';
 import { actualitzaPremisAdvent20261114 } from './seed-advent-premis-20261114.js';
 import { sembraEmailsClubs20261118 } from './seed-emails-clubs-20261118.js';
 
@@ -382,6 +383,7 @@ for (const [taula, columna, def] of [
   ['clubs', 'x', `TEXT DEFAULT ''`],
   ['clubs', 'tiktok', `TEXT DEFAULT ''`],
   ['clubs', 'youtube', `TEXT DEFAULT ''`],
+  ['clubs', 'indoor', `TEXT DEFAULT ''`],
   ['competition_entries', 'registration_id', `INTEGER REFERENCES registrations(id) ON DELETE SET NULL`],
   ['registrations', 'player1_email', `TEXT DEFAULT ''`],
   ['registrations', 'player1_phone', `TEXT DEFAULT ''`],
@@ -563,6 +565,7 @@ sembraCandidats20261214(db);
 sembraCandidats20261221(db);
 sembraCandidats20261222(db);
 sembraCandidats20261228(db);
+sembraClubsTerrassa20261230(db);
 sembraEmailsClubs20261118(db);
 
 // --- Calendari d'Advent (mòdul ocult: només accessible per la ruta directa
