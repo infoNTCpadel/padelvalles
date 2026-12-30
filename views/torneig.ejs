@@ -28,20 +28,23 @@
     <% } %>
 
     <div class="info-reixeta">
-      <div class="info-casella"><div class="k">Dates</div><div class="v">📅 <%= t.starts_at %> – <%= t.ends_at %></div></div>
+      <div class="info-casella"><div class="k">Dates</div><div class="v">📅 <time datetime="<%= String(t.starts_at).slice(0,10) %>"><%= dataLlarga(t.starts_at) %></time><% if (String(t.ends_at).slice(0,10) !== String(t.starts_at).slice(0,10)) { %> – <time datetime="<%= String(t.ends_at).slice(0,10) %>"><%= dataLlarga(t.ends_at) %></time><% } %></div></div>
       <% if (t.registration_deadline) { %><div class="info-casella"><div class="k">Tancament d'inscripcions</div><div class="v">⏰ <%= fmtDeadline(t.registration_deadline) %></div></div><% } %>
       <div class="info-casella"><div class="k">Club</div><div class="v">📍 <a href="/club/<%= t.club_id %>"><%= t.club_nom %></a><%- t.club_claimed ? ' <span class="verificat" title="Club verificat: gestionat pel propi club">✅</span>' : '' %></div></div>
       <% if (t.org_nom) { %><div class="info-casella"><div class="k">Organitza</div><div class="v">🎪 <a href="/organitzador/<%= t.org_id %>"><%= t.org_nom %></a></div></div><% } %>
-      <% if (user && t.price_text) { %><div class="info-casella"><div class="k">Preu</div><div class="v">🎟️ <%= t.price_text %></div></div><% } %>
+      <% if (t.price_text) { %><div class="info-casella"><div class="k">Preu</div><div class="v">🎟️ <%= t.price_text %></div></div><% } %>
       <% if (t.categories.length) { %><div class="info-casella"><div class="k">Categories</div><div class="v"><%= t.categories.length %></div></div><% } %>
     </div>
 
-    <% if (user && t.description) { %>
+    <% if (t.description) { %>
       <div class="info-casella" style="margin-bottom:1.4rem"><div class="k">Informació</div><div class="v" style="font-weight:normal"><%= t.description %></div></div>
     <% } %>
 
-    <% if (user) { %>
-      <h2>Com m'hi inscriva?</h2>
+    <h2>Com m'hi inscriva?</h2>
+    <% if (!user) { %>
+      <p>Registra't gratis per veure l'enllaç d'inscripció i rebre avisos d'aquest torneig.</p>
+      <p><a class="boto" href="/registre?next=/torneig/<%= t.id %>">Registra't gratis</a> <a href="/entra?next=/torneig/<%= t.id %>">Ja tinc compte</a></p>
+    <% } else { %>
       <% if (modePV) { %>
         <%- include('torneig-inscripcio') %>
       <% } else { %>
@@ -80,7 +83,6 @@
   </div>
 
   <aside class="fitxa-lateral">
-    <% if (user) { %>
       <div class="targeta-lateral">
         <h3>Cartells</h3>
         <% if (t.poster_path) { %>
@@ -90,6 +92,7 @@
         <div class="k" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.8px;color:#6B6257;font-weight:700;margin-bottom:.25rem">Cartell PadelVallès</div>
         <img class="cartell" src="/torneig/<%= t.id %>/cartell.svg" alt="Cartell oficial: <%= t.name %>">
       </div>
+    <% if (user) { %>
       <div class="targeta-lateral">
         <h3>Segueix el torneig</h3>
         <% if (interessat) { %>
@@ -101,8 +104,8 @@
       </div>
     <% } else { %>
       <div class="targeta-lateral registre-cta" style="border:2px solid var(--accent); text-align:center">
-        <h3>Vols veure'n tots els detalls?</h3>
-        <p>El cartell oficial, el preu, la informació completa i l'enllaç d'inscripció són només per a usuaris registrats.</p>
+        <h3>No et perdis cap torneig</h3>
+        <p>Registra't gratis per inscriure-t'hi, seguir el torneig i rebre avisos abans que tanquin les inscripcions.</p>
         <p><a class="boto" href="/registre?next=/torneig/<%= t.id %>">Registra't gratis</a></p>
         <p><a href="/entra?next=/torneig/<%= t.id %>">Ja tinc compte</a></p>
       </div>

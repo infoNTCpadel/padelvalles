@@ -11,6 +11,7 @@
 <meta property="og:url" content="<%= canonical %>">
 <% } %>
 <meta property="og:site_name" content="<%= brand.name %>">
+<% if (typeof jsonLd !== 'undefined' && jsonLd) { %><script type="application/ld+json"><%- jsonLd %></script><% } %>
 <meta property="og:type" content="website">
 <meta property="og:title" content="<%= titol %> · <%= brand.name %>">
 <% if (typeof metaDescription !== 'undefined' && metaDescription) { %><meta property="og:description" content="<%= metaDescription %>"><% } %>
