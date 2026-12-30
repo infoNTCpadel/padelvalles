@@ -2,6 +2,7 @@
   <div class="contenidor">
     <h1>Clubs del Vallès</h1>
     <p>El directori de clubs de pàdel del Vallès Occidental i Oriental.</p>
+    <p class="meta">Per poble: <% poblesLinks.slice(0, 10).forEach(function(a, i) { %><a href="/clubs/<%= a.slug %>"><%= a.poble %></a><%= i < 9 ? ' · ' : '' %><% }); %></p>
   </div>
 </div>
 

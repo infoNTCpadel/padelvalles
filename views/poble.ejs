@@ -1,0 +1,63 @@
+<div class="banda-pagina">
+  <div class="contenidor">
+    <h1><%= mode === 'tornejos' ? 'Tornejos de pàdel a ' + poble : 'Clubs de pàdel a ' + poble %></h1>
+    <p><%= intro %></p>
+  </div>
+</div>
+
+<% if (mode === 'tornejos') { %>
+  <% const MESOS = ['GEN','FEB','MAR','ABR','MAI','JUN','JUL','AGO','SET','OCT','NOV','DES']; %>
+  <% if (tornejos.length) { %>
+    <div class="graella">
+      <% for (const t of tornejos) { %>
+        <% const d = String(t.starts_at || '').slice(8, 10); const m = MESOS[Number(String(t.starts_at || '').slice(5, 7)) - 1] || ''; %>
+        <article class="targeta targeta-torneig">
+          <a class="targeta-cap" href="/torneig/<%= t.id %>"><img src="/logo.webp" alt="PadelVallès"><span>PADELVALLÈS</span></a>
+          <% if (d) { %><div class="targeta-data" aria-hidden="true"><span class="dia"><%= d %></span><span class="mes"><%= m %></span></div><% } %>
+          <div class="cos">
+            <h3><a href="/torneig/<%= t.id %>"><%= t.name %></a></h3>
+            <% if (typeof estatTorneig !== 'undefined') { const e = estatTorneig(t); %><div><span class="estat <%= e.clau %>"><%= e.etiqueta %></span></div><% } %>
+            <div class="meta">📍 <a href="/club/<%= t.club_id %>"><%= t.club_nom %></a> · <%= poble %></div>
+            <a class="targeta-accio" href="/torneig/<%= t.id %>">Més informació →</a>
+          </div>
+        </article>
+      <% } %>
+    </div>
+  <% } else { %>
+    <p>Encara no hi ha tornejos publicats a <%= poble %>. Segueix els clubs del poble i t'avisarem quan en publiquin un.</p>
+  <% } %>
+  <h2>Clubs de pàdel a <%= poble %></h2>
+<% } %>
+
+<div class="graella">
+  <% for (const c of clubs) { %>
+    <article class="targeta targeta-club">
+      <div class="cos">
+        <% if (c.logo_path) { %>
+          <div class="logo-club"><img src="<%= logoUrl(c.logo_path) %>" alt="Logo del <%= c.name %>" loading="lazy"></div>
+        <% } else { %>
+          <div class="club-icona" aria-hidden="true"><%= c.name.trim().charAt(0).toUpperCase() %></div>
+        <% } %>
+        <div>
+          <h3><a href="/club/<%= c.id %>"><%= c.name %></a><%- c.claimed ? ' <span class="verificat" title="Club verificat: gestionat pel propi club">✅</span>' : '' %></h3>
+          <div class="meta">📍 <%= poble %> · <%= COMARQUES[c.comarca] %></div>
+          <% if (c.courts || c.indoor) { %><div class="meta"><% if (c.courts) { %><%= c.courts %> pistes<% } %><% if (c.courts && c.indoor) { %> · <% } %><% if (c.indoor === 'indoor') { %>indoor<% } else if (c.indoor === 'outdoor') { %>a l'aire lliure<% } else if (c.indoor === 'mixt') { %>indoor i a l'aire lliure<% } %></div><% } %>
+          <% if (c.address) { %><div class="meta"><%= c.address %></div><% } %>
+        </div>
+      </div>
+    </article>
+  <% } %>
+</div>
+
+<% if (mode === 'clubs' && tornejos.length) { %>
+  <h2>Tornejos a <%= poble %></h2>
+  <p><a href="/tornejos/<%= slug %>">Veure els tornejos de pàdel a <%= poble %> →</a></p>
+<% } %>
+<% if (mode === 'tornejos') { %>
+  <p><a href="/clubs/<%= slug %>">Veure tots els clubs de pàdel a <%= poble %> →</a></p>
+<% } %>
+
+<h2>Pàdel a altres pobles del Vallès</h2>
+<p class="meta">
+  <% altres.forEach(function(a, i) { %><a href="/<%= mode %>/<%= a.slug %>"><%= a.poble %></a><%= i < altres.length - 1 ? ' · ' : '' %><% }); %>
+</p>

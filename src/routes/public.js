@@ -82,7 +82,7 @@ r.get('/tornejos', (req, res) => {
     ...tots.filter(t => t.ends_at < avui).reverse(),
   ];
   const clubs = db.prepare('SELECT id, name FROM clubs WHERE verified = 1 ORDER BY name').all();
-  res.render('tornejos', { titol: 'Tornejos de pàdel al Vallès Occidental i Oriental', tornejos, clubs, filtres: { comarca, club, modalitat, q, mes }, COMARQUES, MODALITATS, estatTorneig,
+  res.render('tornejos', { poblesLinks: poblesAmbClubs(), titol: 'Tornejos de pàdel al Vallès Occidental i Oriental', tornejos, clubs, filtres: { comarca, club, modalitat, q, mes }, COMARQUES, MODALITATS, estatTorneig,
     metaDescription: "Consulta què es juga al Vallès, on i quan: tots els tornejos de pàdel dels clubs del Vallès Occidental i Oriental. Torneos de pádel en Terrassa, Sabadell, Sant Cugat y todo el Vallès.",
     canonical: BASE() + '/tornejos' });
 });
@@ -236,10 +236,57 @@ r.get('/clubs', (req, res) => {
   const seguidors = new Map(db.prepare('SELECT club_id, COUNT(*) n FROM follows GROUP BY club_id')
     .all().map(r => [r.club_id, r.n]));
   for (const c of clubs) c.seguidors = seguidors.get(c.id) || 0;
-  res.render('clubs', { titol: 'Clubs de pàdel del Vallès', clubs, comarca, q, verificat, COMARQUES,
+  res.render('clubs', { poblesLinks: poblesAmbClubs(), titol: 'Clubs de pàdel del Vallès', clubs, comarca, q, verificat, COMARQUES,
     metaDescription: "Els clubs de pàdel del Vallès Occidental i Oriental, poble a poble: on jugar, quins tornejos organitzen i com contactar-hi. Clubes de pádel en Terrassa, Sabadell, Sant Cugat y todo el Vallès.",
     canonical: BASE() + '/clubs' });
 });
+
+// SEO bloc 4: pàgines per poble (/tornejos/:poble i /clubs/:poble).
+function slugPoble(poble) {
+  return String(poble || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function poblesAmbClubs() {
+  return db.prepare('SELECT town, COUNT(*) AS n FROM clubs WHERE verified = 1 GROUP BY town ORDER BY n DESC, town')
+    .all().map(r => ({ poble: r.town, n: r.n, slug: slugPoble(r.town) }));
+}
+function paginaPoble(mode) {
+  return (req, res) => {
+    const pobles = poblesAmbClubs();
+    const trobat = pobles.find(x => x.slug === req.params.poble);
+    if (!trobat) return res.status(404).render('404', { titol: 'Pàgina no trobada' });
+    const poble = trobat.poble;
+    const clubs = db.prepare('SELECT * FROM clubs WHERE verified = 1 AND town = ? ORDER BY claimed DESC, name').all(poble);
+    const avui = new Date().toISOString().slice(0, 10);
+    const tornejos = db.prepare(`
+      SELECT t.*, c.name AS club_nom, c.claimed AS club_claimed
+      FROM tournaments t JOIN clubs c ON c.id = t.club_id
+      WHERE t.status = 'published' AND c.verified = 1 AND c.town = ? AND t.ends_at >= ?
+      ORDER BY t.starts_at ASC`).all(poble, avui);
+    const comarca = COMARQUES[clubs[0]?.comarca] || 'Vallès';
+    const pistes = clubs.reduce((a, c) => a + (c.courts || 0), 0);
+    const intro = mode === 'tornejos'
+      ? `Tots els tornejos de pàdel a ${poble} (${comarca}) en un sol lloc: dates, club, preu i inscripció. ${tornejos.length ? `Ara mateix hi ha ${tornejos.length} torneig${tornejos.length > 1 ? 's' : ''} publicat${tornejos.length > 1 ? 's' : ''}.` : 'Segueix els clubs del poble i rep un avís quan en publiquin un.'}`
+      : `Els ${clubs.length} clubs de pàdel de ${poble} (${comarca})${pistes ? `, amb ${pistes} pistes en total` : ''}: on jugar, quins tornejos organitzen i com contactar-hi.`;
+    const titol = mode === 'tornejos' ? `Tornejos de pàdel a ${poble}` : `Clubs de pàdel a ${poble}`;
+    const metaDescription = mode === 'tornejos'
+      ? `Tornejos de pàdel a ${poble}: dates, clubs, preus i inscripció. Torneos de pádel en ${poble} actualizados en PadelVallès.`
+      : `Clubs de pàdel a ${poble}: pistes, adreces i tornejos de cada club. Clubes de pádel en ${poble} en el directorio de PadelVallès.`;
+    const canonical = `${BASE()}/${mode}/${trobat.slug}`;
+    const ldPoble = jsonLd({
+      '@context': 'https://schema.org', '@type': 'ItemList', name: titol, url: canonical,
+      itemListElement: (mode === 'tornejos' && tornejos.length ? tornejos : clubs).map((x, i) => ({
+        '@type': 'ListItem', position: i + 1, name: x.name,
+        url: `${BASE()}/${mode === 'tornejos' && tornejos.length ? 'torneig' : 'club'}/${x.id}`,
+      })),
+    });
+    res.render('poble', { titol, mode, poble, slug: trobat.slug, clubs, tornejos, intro,
+      altres: pobles.filter(x => x.slug !== trobat.slug), COMARQUES, estatTorneig,
+      metaDescription, canonical, jsonLd: ldPoble });
+  };
+}
+r.get('/tornejos/:poble', paginaPoble('tornejos'));
+r.get('/clubs/:poble', paginaPoble('clubs'));
 
 // Directori de la comunitat: nom + rol (+ nivell), sense cap altra dada personal.
 // L'equip de PadelVallès (rol admin) no hi apareix. Els clubs no hi surten:
@@ -350,6 +397,10 @@ r.get('/sitemap.xml', (req, res) => {
   for (const t of tornejos) urls.push({ loc: `${base}/torneig/${t.id}`, changefreq: 'weekly', priority: '0.9', lastmod: String(t.lm || '').slice(0, 10) });
   const clubs = db.prepare('SELECT id FROM clubs WHERE verified = 1 ORDER BY name').all();
   for (const c of clubs) urls.push({ loc: `${base}/club/${c.id}`, changefreq: 'weekly', priority: '0.7' });
+  for (const p of poblesAmbClubs()) {
+    urls.push({ loc: `${base}/tornejos/${p.slug}`, changefreq: 'weekly', priority: '0.8' });
+    urls.push({ loc: `${base}/clubs/${p.slug}`, changefreq: 'weekly', priority: '0.8' });
+  }
   const orgs = db.prepare(`SELECT id FROM organizers WHERE status = 'approved' ORDER BY name`).all();
   for (const o of orgs) urls.push({ loc: `${base}/organitzador/${o.id}`, changefreq: 'weekly', priority: '0.7' });
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +

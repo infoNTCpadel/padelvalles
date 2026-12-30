@@ -2,6 +2,7 @@
   <div class="contenidor">
     <h1>Tornejos</h1>
     <p>Tots els tornejos de pàdel del Vallès Occidental i Oriental, amb inscripció en línia.</p>
+    <p class="meta">Per poble: <% poblesLinks.slice(0, 10).forEach(function(a, i) { %><a href="/tornejos/<%= a.slug %>"><%= a.poble %></a><%= i < 9 ? ' · ' : '' %><% }); %></p>
   </div>
 </div>
 
